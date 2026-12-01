@@ -79,7 +79,7 @@ Mpx Web 实例不提供下列方法。仅在源码直接调用时处理，不能
 
 ### `$forceUpdate` 与 setup `forceUpdate`
 
-Web 中 `this.$forceUpdate()` 和 setup context 的 `forceUpdate()` 只能无参强制刷新，传入的数据、选项和回调都会被忽略。适配带参调用时沿用原有响应式数据更新；只有原回调依赖更新后的 DOM 时，才调用实例 `$nextTick(callback)`。setup 中先同步保存 `getCurrentInstance().proxy`，再通过该实例调用 `$nextTick`。
+Web 中 `this.$forceUpdate()` 和 setup context 的 `forceUpdate()` 只能无参强制刷新，传入的数据和回调都会被忽略。适配带参调用时沿用原有响应式数据更新；只有原回调依赖更新后的 DOM 时，才调用实例 `$nextTick(callback)`。setup 中先同步保存 `getCurrentInstance().proxy`，再通过该实例调用 `$nextTick`。
 
 ### 关系能力
 
