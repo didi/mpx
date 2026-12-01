@@ -1,6 +1,6 @@
 /* eslint-disable space-before-function-paren */
 import React, { ReactNode, useContext, useEffect, useRef } from 'react'
-import { DimensionValue, EmitterSubscription, Keyboard, View, ViewStyle, NativeSyntheticEvent, NativeTouchEvent } from 'react-native'
+import { Dimensions, DimensionValue, EmitterSubscription, Keyboard, KeyboardEvent, Platform, TextInput, View, ViewStyle, NativeSyntheticEvent, NativeTouchEvent } from 'react-native'
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing, cancelAnimation } from 'react-native-reanimated'
 import { KeyboardAvoidContext } from './context'
 import { isAndroid, isIOS } from './utils'
@@ -9,6 +9,48 @@ type KeyboardAvoidViewProps = {
   children?: ReactNode
   style?: ViewStyle
   contentContainerStyle?: ViewStyle
+}
+
+// pageY 相对 RN 根视图，键盘的 screenY 相对屏幕。宿主缩放时，先把键盘边界换算到页面坐标系。
+function measureKeyboardOverlap(
+  input: TextInput,
+  frame: KeyboardEvent['endCoordinates'],
+  isCurrentMeasurement: () => boolean,
+  onMeasure: (overlap: number, keyboardHeight: number) => void
+) {
+  if (!isCurrentMeasurement()) return
+  input.measure((_x, _y, width, height, pageX, pageY) => {
+    if (!isCurrentMeasurement()) return
+    const report = (keyboardTop = frame.screenY, keyboardHeight = frame.height) => onMeasure(pageY + height - keyboardTop, keyboardHeight)
+    if (Platform.OS !== 'ios' || Platform.constants.interfaceIdiom !== 'phone' || height <= 0 || frame.height <= 0) return report()
+
+    const screen = Dimensions.get('screen')
+    const window = Dimensions.get('window')
+    // 单纯的高度差不足以识别缩放小窗，键盘边缘对齐允许一个物理像素的取整误差。
+    const pixel = 1 / screen.scale
+    if (screen.width >= screen.height || window.width >= screen.width || window.height >= screen.height ||
+      Math.abs(frame.screenX) > pixel || Math.abs(frame.width - screen.width) > pixel ||
+      Math.abs(frame.screenY + frame.height - screen.height) > pixel) return report()
+
+    input.measureInWindow((x, y, measuredWidth, measuredHeight) => {
+      if (!isCurrentMeasurement()) return
+      if (!measuredHeight) return report()
+      // 用两次测得的输入框高度比还原根视图原点。Fabric 可能只加窗口偏移（比值为 1），Paper 的尺寸还可能包含缩放。
+      const measuredScale = measuredHeight / height
+      const left = x - pageX * measuredScale
+      const top = y - pageY * measuredScale
+      // Duo 展开竖屏时宿主底边贴屏，用可用屏高推算缩放，再用水平居中的两侧留白核对。
+      const scale = (screen.height - top) / window.height
+      // 居中校验将左侧留白计入两次，允许两个物理像素的累计取整误差。
+      if (left > 0 && top > 0 && scale > 1 && Math.abs(2 * left + window.width * scale - screen.width) <= 2 * pixel) {
+        // 输入框的实测宽高应同时保持原尺寸，或同时符合宿主的等比缩放。
+        const matchesSize = (factor: number) =>
+          Math.abs(measuredWidth - width * factor) <= pixel && Math.abs(measuredHeight - height * factor) <= pixel
+        if (matchesSize(1) || matchesSize(scale)) return report((frame.screenY - top) / scale, frame.height / scale)
+      }
+      report()
+    })
+  })
 }
 
 const KeyboardAvoidingView = ({ children, style, contentContainerStyle }: KeyboardAvoidViewProps) => {
@@ -24,6 +66,7 @@ const KeyboardAvoidingView = ({ children, style, contentContainerStyle }: Keyboa
   // 因此增加状态标记 + cancelAnimation 来优化
   const isShow = useRef<boolean>(false)
   const keybaordHandleTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const latestIOSShowEvent = useRef<KeyboardEvent | null>(null)
 
   const animatedStyle = useAnimatedStyle(() => ({
     // translate/position top+ overflow hidden 在 android 上时因为键盘顶起让页面高度变小，同时元素位置上移
@@ -34,6 +77,8 @@ const KeyboardAvoidingView = ({ children, style, contentContainerStyle }: Keyboa
   }))
 
   const resetKeyboard = () => {
+    // 快速收起时作废位移测量，原来的 willShow 定时器仍需分发等待中的 bindfocus。
+    latestIOSShowEvent.current = null
     if (!isShow.current) {
       return
     }
@@ -75,7 +120,7 @@ const KeyboardAvoidingView = ({ children, style, contentContainerStyle }: Keyboa
   useEffect(() => {
     let subscriptions: EmitterSubscription[] = []
 
-    function keybaordAvoding(evt: any) {
+    function keybaordAvoding(evt: KeyboardEvent) {
       if (keyboardAvoid?.current?.readyToShow) {
         // 重置标记位
         keyboardAvoid.current.readyToShow = false
@@ -88,26 +133,29 @@ const KeyboardAvoidingView = ({ children, style, contentContainerStyle }: Keyboa
 
       const { endCoordinates } = evt
       const { ref, cursorSpacing = 0, adjustPosition, onKeyboardShow } = keyboardAvoid.current
+      // bindfocus.detail.height 沿用 RN 上报的高度，计算页面位移及其上限时才换算单位。
       keyboardAvoid.current.keyboardHeight = endCoordinates.height
       onKeyboardShow?.()
       if (adjustPosition) {
         // 默认沿用旧版本逻辑，在 android 原生关闭键盘避让的情况下应该将该配置设置为 false，走 mpx 的键盘避让逻辑，否则bundle内的所有input都会无法避让键盘
         const enableNativeKeyboardAvoiding = mpxGlobal?.__mpx?.config?.rnConfig?.enableNativeKeyboardAvoiding ?? true
         const callback = () => {
-          ref?.current?.measure((x: number, y: number, width: number, height: number, pageX: number, pageY: number) => {
+          const input = ref?.current
+          if (!input) return
+          const isCurrentMeasurement = () => !isIOS || (latestIOSShowEvent.current === evt && keyboardAvoid.current?.ref.current === input)
+          measureKeyboardOverlap(input, endCoordinates, isCurrentMeasurement, (overlap, keyboardHeight) => {
             function calculateOffset() {
               // enableNativeKeyboardAvoding 默认开启
               if (enableNativeKeyboardAvoiding && isAndroid) {
-                const aboveOffset = pageY + height - endCoordinates.screenY
-                const belowOffset = endCoordinates.height - aboveOffset
-                const aboveValue = -aboveOffset >= cursorSpacing ? 0 : aboveOffset + cursorSpacing
+                const belowOffset = keyboardHeight - overlap
+                const aboveValue = -overlap >= cursorSpacing ? 0 : overlap + cursorSpacing
                 const belowValue = Math.min(belowOffset, cursorSpacing)
-                return aboveOffset > 0 ? belowValue : aboveValue
+                return overlap > 0 ? belowValue : aboveValue
               }
 
-              const aboveOffset = offset.value + pageY + height - endCoordinates.screenY
+              const aboveOffset = offset.value + overlap
               const aboveValue = -aboveOffset >= cursorSpacing ? 0 : aboveOffset + cursorSpacing
-              const belowValue = Math.min(endCoordinates.height, aboveOffset + cursorSpacing)
+              const belowValue = Math.min(keyboardHeight, aboveOffset + cursorSpacing)
               return aboveOffset > 0 ? belowValue : aboveValue
             }
 
@@ -126,7 +174,9 @@ const KeyboardAvoidingView = ({ children, style, contentContainerStyle }: Keyboa
 
     if (isIOS) {
       subscriptions = [
-        Keyboard.addListener('keyboardWillShow', (evt: any) => {
+        Keyboard.addListener('keyboardWillShow', (evt: KeyboardEvent) => {
+          // 在 32 ms 延迟前更新事件标记，旧的原生测量即使先返回也不能启动动画。
+          latestIOSShowEvent.current = evt
           if (keybaordHandleTimerRef.current) {
             clearTimeout(keybaordHandleTimerRef.current)
           }
@@ -140,6 +190,7 @@ const KeyboardAvoidingView = ({ children, style, contentContainerStyle }: Keyboa
     }
 
     return () => {
+      latestIOSShowEvent.current = null
       subscriptions.forEach(subscription => subscription.remove())
       keybaordHandleTimerRef.current && clearTimeout(keybaordHandleTimerRef.current)
     }
