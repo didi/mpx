@@ -16,11 +16,16 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v2
-    - run: |
-        npm i
-        echo "//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}" >> $HOME/.npmrc 2> /dev/null
-        npm run tsc:build
-        npm run lerna:publish
+    - uses: actions/checkout@v6
+    - uses: actions/setup-node@v6
+      with:
+        node-version: '24'
+        registry-url: 'https://registry.npmjs.org'
+        package-manager-cache: false
+    - run: npm install
+    - run: npm run tsc:build
+    - name: Check for unpublished prereleases
+      run: node .github/scripts/npm-publish.cjs check-stable
+    - run: npm run lerna:publish
       env:
         NODE_AUTH_TOKEN: ${{secrets.npm_token}}
