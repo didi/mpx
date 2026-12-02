@@ -41,7 +41,13 @@ jobs:
 
       - name: install deps
         if: steps.cache.outputs.cache-hit != 'true'
-        run: npm i && npm i --prefix test/e2e/miniprogram-project && npm i --prefix test/e2e/plugin-project
+        run: |
+          npm install
+          npm install --prefix test/e2e/miniprogram-project --legacy-peer-deps
+          npm install --prefix test/e2e/plugin-project --legacy-peer-deps
+
+      - name: build-rn-runtime
+        run: npm run build:tsc
 
       - name: copy-webpack-plugin
         run: npm run copyPlugin --prefix test/e2e/miniprogram-project && npm run copyPlugin --prefix test/e2e/plugin-project

@@ -306,10 +306,8 @@ describe('React Native style validation for CSS variables', () => {
       })
 
       expect(result['media-box']).toEqual({
-        _default: {
-          width: '280',
-          backgroundColor: '"red"'
-        },
+        width: '280',
+        backgroundColor: '"red"',
         _media: [{
           options: { minWidth: 600 },
           value: {

@@ -1,6 +1,8 @@
 {
   "transform": {
-    "^.+\\.(js|jsx)?$": "babel-jest"
+    "^.+\\.(js|jsx)?$": ["babel-jest", {
+      "plugins": [["@babel/plugin-transform-react-jsx", { "runtime": "automatic" }]]
+    }]
   },
   "testEnvironment": "jsdom",
   "moduleNameMapper": {

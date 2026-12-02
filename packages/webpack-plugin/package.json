@@ -88,6 +88,7 @@
     "@types/babel-traverse": "^6.25.4",
     "@types/babel-types": "^7.0.4",
     "@types/glob": "^8.1.0",
+    "@types/node": "18.19.130",
     "@types/react": "^18.2.79",
     "glob": "^11.0.2",
     "react-native": "^0.74.5",
@@ -99,7 +100,7 @@
     "react-native-video": "^6.9.0",
     "react-native-webview": "13.12.2",
     "rimraf": "^6.0.1",
-    "webpack": "^5.75.0"
+    "webpack": "5.102.1"
   },
   "engines": {
     "node": ">=14.14.0"
