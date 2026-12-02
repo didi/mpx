@@ -1,0 +1,37 @@
+name: Publish beta packages
+
+on:
+  push:
+    tags:
+      - 'beta/2.9.*-beta.*'
+
+concurrency:
+  group: publish-beta-2.9
+  queue: max
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/setup-node@v6
+      with:
+        node-version: '24'
+        registry-url: 'https://registry.npmjs.org'
+        package-manager-cache: false
+    - name: Check beta tag
+      run: test "$GITHUB_REF_NAME" = "beta/$(node -p "require('./lerna.json').version")"
+    - name: Set up npm
+      run: npm install -g npm@11
+    - name: Install dependencies
+      run: npm install
+    - name: Build
+      run: npm run tsc:build
+    - name: Publish to npm with the beta-2.9 tag
+      run: node .github/scripts/npm-publish.cjs beta

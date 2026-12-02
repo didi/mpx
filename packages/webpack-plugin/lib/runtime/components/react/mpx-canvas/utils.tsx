@@ -42,7 +42,8 @@ export interface WebviewMessage {
 }
 
 export interface CanvasInstance {
-  webview: WebView | null;
+  // WebView 13.17 默认使用 undefined，ref 回调推断的是 WebView<unknown>。
+  webview: WebView<unknown> | null;
   bus: Bus | null;
   context2D: CanvasRenderingContext2D;
   getContext: (contextType: string) => CanvasRenderingContext2D | null;
