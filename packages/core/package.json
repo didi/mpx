@@ -1,6 +1,6 @@
 {
   "name": "@mpxjs/core",
-  "version": "2.9.73",
+  "version": "2.9.73-beta.2",
   "description": "mpx runtime core",
   "keywords": [
     "miniprogram",
