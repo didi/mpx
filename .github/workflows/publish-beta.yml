@@ -1,37 +1,115 @@
 name: Publish beta packages
+run-name: Publish beta for ${{ inputs.release_branch }}
 
 on:
-  push:
-    tags:
-      - 'beta/*-beta.*'
+  workflow_dispatch:
+    inputs:
+      release_branch:
+        description: Branch to release
+        type: choice
+        required: true
+        options:
+          - fix-2.9.73
+          - fix-drn-2.10.18
+          - fix-drn-2.11.0
+          - master
+      release_tag:
+        description: Existing beta tag to publish or retry (required for master)
+        type: string
 
 concurrency:
-  group: publish-beta
+  group: publish-beta-${{ inputs.release_branch }}
   queue: max
 
+permissions: {}
+
+env:
+  RELEASE_BRANCH: ${{ inputs.release_branch }}
+
 jobs:
+  prepare:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      commit: ${{ steps.release.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_branch }}
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install release tooling
+        run: |
+          semver_version=$(node -p "require('./release-tools/package.json').devDependencies.semver")
+          npm install --prefix "$RUNNER_TEMP/release-tools" --no-save --ignore-scripts "semver@$semver_version"
+          echo "NODE_PATH=$RUNNER_TEMP/release-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Prepare beta tag
+        id: release
+        working-directory: source
+        env:
+          EXISTING_TAG: ${{ inputs.release_tag }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: node ../release-tools/.github/scripts/beta-source.cjs prepare "$EXISTING_TAG"
+      - name: Push version commit and beta tag
+        if: steps.release.outputs.created == 'true'
+        working-directory: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push --atomic origin \
+            "HEAD:refs/heads/$RELEASE_BRANCH" "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+
   publish:
+    needs: prepare
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
-    - uses: actions/checkout@v6
-      with:
-        fetch-depth: 0
-        persist-credentials: false
-    - uses: actions/setup-node@v6
-      with:
-        node-version: '24'
-        registry-url: 'https://registry.npmjs.org'
-        package-manager-cache: false
-    - name: Check beta tag
-      run: test "$GITHUB_REF_NAME" = "beta/$(node -p "require('./lerna.json').version")"
-    - name: Set up npm
-      run: npm install -g npm@11
-    - name: Install dependencies
-      run: npm ci
-    - name: Build
-      run: npm run build:tsc
-    - name: Publish to npm with the beta tag
-      run: node .github/scripts/npm-publish.cjs beta
+      - uses: actions/checkout@v6
+        with:
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Install release tooling
+        run: |
+          npm install -g npm@11
+          semver_version=$(node -p "require('./release-tools/package.json').devDependencies.semver")
+          npm install --prefix "$RUNNER_TEMP/release-tools" --no-save --ignore-scripts "semver@$semver_version"
+          echo "NODE_PATH=$RUNNER_TEMP/release-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Build the tagged source
+        working-directory: source
+        run: node ../release-tools/.github/scripts/beta-source.cjs build
+      - name: Publish to the selected npm beta channel
+        working-directory: source
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          # npm's automatic provenance uses the SHA from the master dispatch.
+          NPM_CONFIG_PROVENANCE: 'false'
+        run: node ../release-tools/.github/scripts/npm-publish.cjs beta "$RELEASE_TAG"

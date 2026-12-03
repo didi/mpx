@@ -1,30 +1,38 @@
 /**
- * npm run release:beta 完成 lint、构建和测试后调用此脚本。
- * 读取 lerna.json 的版本，计算下一版并检查 beta/<版本号> 标签。
- * Lerna 负责更新 workspace 版本、提交和打标签。默认推送时，
- * 该分支可达且远端尚无的本地附注标签也会随分支推送。
+ * Lerna 更新 workspace 版本并创建 beta/<版本号> 标签。手动发布 workflow
+ * 使用 --no-push，检查升版结果后再把提交和该标签一起推送。
  */
 
 const { execFileSync } = require('child_process')
 const { parseArgs } = require('util')
 const semver = require('semver')
-const lernaConfig = require('../../lerna.json')
+const { getProfile, readJson, getWorkspaces, matchesVersion, getBetaTag } = require('./release-config.cjs')
 
-function versionBeta(args) {
+function nextBeta (current, profile) {
+  let previous = current.prerelease[0] === 'beta' ? current.version : undefined
+  if (profile.version) {
+    const history = getWorkspaces().filter(({ pkg }) => !pkg.private).map(({ pkg }) => semver.parse(pkg.version))
+    previous = [current, ...history]
+      .filter(version => version?.prerelease[0] === 'beta' && matchesVersion(version, profile))
+      .map(version => version.version).sort(semver.rcompare)[0]
+  }
+  if (previous) {
+    return typeof semver.prerelease(previous).at(-1) === 'number'
+      ? semver.inc(previous, 'prerelease')
+      : `${previous}.0`
+  }
+  return profile.version ? `${profile.version}-beta.0` : semver.inc(current.version, 'prerelease', 'beta')
+}
+
+function versionBeta (args) {
+  const profile = getProfile()
+  const lernaConfig = readJson('lerna.json')
   const current = semver.parse(lernaConfig.version)
-  if (!current) throw new Error(`Invalid Lerna version: ${lernaConfig.version}`)
-
-  const defaultBeta = semver.inc(current.version, 'prerelease', 'beta')
-  let next = defaultBeta
-  if (current.prerelease[0] === 'beta') {
-    // 保留现有的预发布序列。例如 beta.1 升到 beta.2，beta.rc.0 升到 beta.rc.1。
-    next = typeof current.prerelease.at(-1) === 'number'
-      ? semver.inc(current.version, 'prerelease')
-      : `${current.version}.0`
+  if (!current || !matchesVersion(current, profile)) {
+    throw new Error(`Unexpected Lerna version for this branch: ${lernaConfig.version}`)
   }
-  if (!next || !semver.gt(next, current)) {
-    throw new Error(`The next beta version ${next} must be higher than ${current.version}`)
-  }
+  const next = nextBeta(current, profile)
+  const tag = getBetaTag(next, profile)
 
   // 读取影响标签预检的 Git 选项。原始参数会继续传给 Lerna。
   const { values } = parseArgs({
@@ -40,11 +48,16 @@ function versionBeta(args) {
   })
   const options = Object.assign({}, lernaConfig, lernaConfig.command?.version)
   const tagPrefix = 'beta/'
-  const tag = `${tagPrefix}${next}`
   const tagVersion = values['git-tag-version'] ?? options.gitTagVersion ?? true
   const push = values.push ?? options.push ?? true
   const amend = values.amend ?? options.amend
+  const lockfile = execFileSync('git', ['ls-files', '--', 'package-lock.json'], { encoding: 'utf8' })
+  // 老分支忽略 npm install 生成的 lockfile，Lerna 8 不能逐个暂存这些文件。
+  const staging = lockfile ? [] : ['--no-granular-pathspec']
   if (tagVersion) {
+    if (staging.length && execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' })) {
+      throw new Error('Commit or stash working tree changes before versioning beta packages')
+    }
     // 在改动版本文件前检查本地标签。远端预检跟随 Lerna 的推送配置。
     const localTag = execFileSync('git', ['tag', '--list', tag], { encoding: 'utf8' })
     if (localTag) throw new Error(`Git tag ${tag} already exists locally`)
@@ -56,10 +69,11 @@ function versionBeta(args) {
     }
   }
 
-  // 普通 beta 用 Lerna 的 prerelease 模式，保留它的选包规则。
-  // RC 等自定义序列传入完整版本号，其他仍处于预发布状态的包也可能一起升版。
-  const bump = next === defaultBeta ? ['prerelease', '--preid', 'beta'] : [next]
-  execFileSync('npx', ['lerna', 'version', ...bump, '--tag-version-prefix', tagPrefix, '--no-private', ...args], {
+  // master 保留 Lerna 的常规 prerelease 选包规则。维护分支续发既有 beta 包。
+  const bump = !profile.version && next === semver.inc(current.version, 'prerelease', 'beta')
+    ? ['prerelease', '--preid', 'beta']
+    : [next]
+  execFileSync('npx', ['lerna', 'version', ...bump, '--tag-version-prefix', tagPrefix, '--no-private', ...staging, ...args], {
     stdio: 'inherit'
   })
 }
