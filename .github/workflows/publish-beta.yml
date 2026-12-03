@@ -5,11 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       release_branch:
-        description: Branch to release (default branch, fix-x.x.x, or fix-drn-x.x.x)
+        description: Maintenance branch to release (fix-x.x.x or fix-drn-x.x.x)
         type: string
         required: true
       release_tag:
-        description: Existing beta tag to publish or retry (required for the default branch)
+        description: Existing beta tag to publish or retry
         type: string
 
 concurrency:
@@ -34,8 +34,8 @@ jobs:
     steps:
       - name: Validate release branch
         run: |
-          if [[ -z "$RELEASE_BRANCH" || ( "$RELEASE_BRANCH" != "$DEFAULT_BRANCH" && ! "$RELEASE_BRANCH" =~ ^fix-(drn-)?[0-9]+\.[0-9]+\.[0-9]+$ ) ]]; then
-            echo 'Enter the default branch, fix-x.x.x, or fix-drn-x.x.x'
+          if [[ "$RELEASE_BRANCH" == "$DEFAULT_BRANCH" || ! "$RELEASE_BRANCH" =~ ^fix-(drn-)?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'Enter a non-default branch named fix-x.x.x or fix-drn-x.x.x'
             exit 1
           fi
       - uses: actions/checkout@v6

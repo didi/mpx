@@ -32,6 +32,7 @@ function prepare (tag) {
   if (!defaultBranch || !/^\d+$/.test(runId || '') || !output || git('symbolic-ref', '--short', 'HEAD') !== branch) {
     throw new Error('Preparing a release requires a workflow run on the selected release branch')
   }
+  if (branch === defaultBranch) throw new Error(`The default branch (${defaultBranch}) cannot be released by this workflow`)
 
   const marker = `Release workflow run: ${runId}`
   let created = false
@@ -43,7 +44,6 @@ function prepare (tag) {
       const { version } = JSON.parse(git('show', `${previousCommit}:lerna.json`))
       tag = getBetaTag(version)
     } else {
-      if (branch === defaultBranch) throw new Error(`Provide an existing beta tag for the default branch (${defaultBranch})`)
       installAndBuild()
       execFileSync(process.execPath, [
         join(__dirname, 'version-beta.cjs'), '--yes', '--no-push', '--message', `%s\n\n${marker}`
