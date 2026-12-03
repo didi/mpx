@@ -10,9 +10,7 @@ const { execFileSync } = require('child_process')
 const { readFileSync, writeFileSync } = require('fs')
 const { join } = require('path')
 const semver = require('semver')
-const { getProfile, readJson, getWorkspaces, getBetaTag } = require('./release-config.cjs')
-
-const profile = getProfile()
+const { readJson, getWorkspaces, getBetaTag } = require('./release-config.cjs')
 const workspaces = getWorkspaces()
 const publicWorkspaces = workspaces.filter(({ pkg }) => !pkg.private)
 const workspaceNames = new Set(workspaces.map(({ pkg }) => pkg.name))
@@ -115,7 +113,7 @@ async function publishBetaInDependencyOrder (pending) {
 
 function getBetaPackages (tag) {
   const { version } = readJson('lerna.json')
-  if (tag !== getBetaTag(version, profile)) {
+  if (tag !== getBetaTag(version)) {
     throw new Error(`Release tag ${tag} does not match Lerna version ${version}`)
   }
   const taggedCommit = execFileSync('git', ['rev-parse', `refs/tags/${tag}^{commit}`], { encoding: 'utf8' }).trim()
