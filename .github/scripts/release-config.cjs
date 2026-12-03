@@ -3,10 +3,10 @@ const { dirname } = require('path')
 const semver = require('semver')
 
 const profiles = new Map([
-  ['master', { distTag: 'beta', build: 'build:tsc' }],
-  ['fix-2.9.73', { version: '2.9.73', distTag: 'beta-2.9', build: 'tsc:build' }],
-  ['fix-drn-2.10.18', { version: '2.10.18', distTag: 'beta-2.10', build: 'build:tsc' }],
-  ['fix-drn-2.11.0', { version: '2.11.0', distTag: 'beta-2.11', build: 'build:tsc', installStrategy: 'hoisted' }]
+  ['master', { build: 'build:tsc' }],
+  ['fix-2.9.73', { version: '2.9.73', build: 'tsc:build' }],
+  ['fix-drn-2.10.18', { version: '2.10.18', build: 'build:tsc' }],
+  ['fix-drn-2.11.0', { version: '2.11.0', build: 'build:tsc', installStrategy: 'hoisted' }]
 ])
 
 function getProfile (branch = process.env.RELEASE_BRANCH || 'master') {

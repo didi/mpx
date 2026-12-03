@@ -18,7 +18,7 @@ on:
         type: string
 
 concurrency:
-  group: publish-beta-${{ inputs.release_branch }}
+  group: publish-beta
   queue: max
 
 permissions: {}
@@ -106,7 +106,7 @@ jobs:
       - name: Build the tagged source
         working-directory: source
         run: node ../release-tools/.github/scripts/beta-source.cjs build
-      - name: Publish to the selected npm beta channel
+      - name: Publish to npm with the beta tag
         working-directory: source
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}

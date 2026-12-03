@@ -3,7 +3,7 @@
  *
  * check-stable 在正式发布前拦截尚未上线的预发布版本，避免它们进入 npm latest。
  * check-new 在推送新标签前确认目标版本尚未发布。
- * beta 从标签对应的提交选包，按依赖顺序发布到该分支的 npm beta 渠道。
+ * beta 从标签对应的提交选包，按依赖顺序发布到 npm 的 beta 标签。
  */
 
 const { execFileSync } = require('child_process')
@@ -13,39 +13,38 @@ const semver = require('semver')
 const { getProfile, readJson, getWorkspaces, getBetaTag } = require('./release-config.cjs')
 
 const profile = getProfile()
-const { distTag } = profile
 const workspaces = getWorkspaces()
 const publicWorkspaces = workspaces.filter(({ pkg }) => !pkg.private)
 const workspaceNames = new Set(workspaces.map(({ pkg }) => pkg.name))
-const registryPackages = new Map()
+const registryVersions = new Map()
 
-async function fetchRegistryPackage (name) {
+async function fetchRegistryVersions (name) {
   const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}`, {
     headers: { Accept: 'application/vnd.npm.install-v1+json' },
     cache: 'no-store',
     signal: AbortSignal.timeout(30_000)
   })
-  if (response.status === 404) return { versions: [] }
+  if (response.status === 404) return []
   if (!response.ok) {
     throw new Error(`Could not check ${name} on npm (HTTP ${response.status})`)
   }
 
-  const { versions, 'dist-tags': tags } = await response.json()
-  return { versions: Object.keys(versions), currentBeta: tags?.[distTag] }
+  const { versions } = await response.json()
+  return Object.keys(versions)
 }
 
-function getRegistryPackage (name) {
+function getRegistryVersions (name) {
   // 单次运行内按包复用 npm 元数据。发包计划也用这份数据记录将先发布的版本。
-  if (!registryPackages.has(name)) {
-    registryPackages.set(name, fetchRegistryPackage(name))
+  if (!registryVersions.has(name)) {
+    registryVersions.set(name, fetchRegistryVersions(name))
   }
-  return registryPackages.get(name)
+  return registryVersions.get(name)
 }
 
 async function checkStable () {
   for (const { pkg } of publicWorkspaces) {
     if (!semver.prerelease(pkg.version)) continue
-    const { versions } = await getRegistryPackage(pkg.name)
+    const versions = await getRegistryVersions(pkg.name)
     if (!versions.includes(pkg.version)) {
       throw new Error(`Stable publishing cannot publish prerelease ${pkg.name}@${pkg.version}`)
     }
@@ -59,7 +58,7 @@ async function missingWorkspaceDependencies (pkg) {
   const missing = []
   for (const [name, range] of requiredDependencies.concat(requiredPeers)) {
     if (!workspaceNames.has(name)) continue
-    const { versions } = await getRegistryPackage(name)
+    const versions = await getRegistryVersions(name)
     if (!versions.some(published => semver.satisfies(published, range))) {
       missing.push(`${name}@${range}`)
     }
@@ -74,7 +73,7 @@ function publishWorkspace (directory, gitHead) {
   const publishManifest = Object.assign(JSON.parse(manifest), { gitHead })
   try {
     writeFileSync(manifestPath, JSON.stringify(publishManifest, null, 2) + '\n')
-    execFileSync('npm', ['publish', `./${directory}`, '--tag', distTag], { stdio: 'inherit' })
+    execFileSync('npm', ['publish', `./${directory}`, '--tag', 'beta'], { stdio: 'inherit' })
   } finally {
     writeFileSync(manifestPath, manifest)
   }
@@ -94,7 +93,7 @@ async function publishBetaInDependencyOrder (pending) {
       }
 
       selected.push(workspace)
-      const { versions } = await getRegistryPackage(pkg.name)
+      const versions = await getRegistryVersions(pkg.name)
       // 把已排入计划的版本计为本批次可用，后续包可以排在它之后。
       versions.push(pkg.version)
     }
@@ -139,11 +138,8 @@ function getBetaPackages (tag) {
 
 async function checkNew (tag) {
   for (const { pkg } of getBetaPackages(tag)) {
-    const { versions, currentBeta } = await getRegistryPackage(pkg.name)
+    const versions = await getRegistryVersions(pkg.name)
     if (versions.includes(pkg.version)) throw new Error(`${pkg.name}@${pkg.version} is already published`)
-    if (currentBeta && semver.gt(currentBeta, pkg.version)) {
-      throw new Error(`${pkg.name} npm ${distTag} already points to ${currentBeta}`)
-    }
   }
 }
 
@@ -152,12 +148,8 @@ async function publishBeta (tag) {
   for (const workspace of getBetaPackages(tag)) {
     const { pkg } = workspace
     const { version } = pkg
-    const { versions, currentBeta } = await getRegistryPackage(pkg.name)
+    const versions = await getRegistryVersions(pkg.name)
     if (versions.includes(version)) continue
-    if (currentBeta && semver.gt(currentBeta, version)) {
-      console.warn(`Skipping ${pkg.name}@${version} because its npm ${distTag} tag already points to ${currentBeta}`)
-      continue
-    }
     pending.push(workspace)
   }
   await publishBetaInDependencyOrder(pending)
