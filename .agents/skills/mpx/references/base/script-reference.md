@@ -194,7 +194,7 @@ App 不支持 `data/computed/watch/inject/setup` 构造能力。
 | `createSelectorQuery()` | 通用 | 无参数，返回 `SelectorQuery`。通过 `select(selector)` 等选择节点、指定查询字段，再调用 `exec(callback?)` 执行；结果在回调中取得，不是创建方法的返回值。对象方法见 [节点查询](./api-reference.md#createselectorquery)。 |
 | `createIntersectionObserver(options?)` | 通用 | 返回 `IntersectionObserver`；`options` 可含 `thresholds: number[]`（默认 `[0]`）、`initialRatio: number`（默认 `0`）、`observeAll: boolean`（默认 `false`）。先指定参照区域再 `observe(selector, callback)`，结束时 `disconnect()`；完整选项和对象方法见 [相交观察](./api-reference.md#createintersectionobserver)。实例方法不再传 component 参数。 |
 | `setData(data, callback?)` | 通用 | `data: object` 为数据路径到值的映射，支持 `'info.name'`、`'list[0]'`；`callback: () => void` 在视图更新完成后调用。返回 `void`，不返回 Promise，不作为常规更新方式推荐。 |
-| `$forceUpdate(data?, options?, callback?)` | 通用 | 返回 `void`；数据、选项及回调的重载形式见 [强制更新](#强制更新)。 |
+| `$forceUpdate(data?, callback?)` | 通用 | 返回 `void`；无参、仅回调与数据加回调的重载形式见 [强制更新](#强制更新)。 |
 
 页面与组件实例上的 `id`、`dataset`、`data` 是保留字段。不要在 props、data、computed、methods、setup 返回值、inject 或 mixin 合并字段中使用这些名称。
 
@@ -328,9 +328,8 @@ const stop = watch(keyword, (value, oldValue, onCleanup) => {
 | --- | --- |
 | `$forceUpdate()` / `$forceUpdate(callback)` | 强制刷新当前实例，可只传回调。 |
 | `$forceUpdate(data, callback?)` | 将数据对象同步写回实例，再请求刷新；键支持 `'info.name'`、`'list[0]'` 等路径。 |
-| `$forceUpdate(data, { sync: true }, callback?)` | 立即发起更新；省略 `sync` 时更新默认入队。 |
 
-`data` 为数据路径到值的对象；`options.sync?: boolean` 默认 `false`；`callback: () => void` 无参数，普通函数的 `this` 指向实例，返回值不被消费。传入数据会修改实例状态，不是仅用于本次显示的临时数据，不应借此修改 props。回调等待本次视图更新完成，方法返回 `undefined`，不能通过 `await $forceUpdate()` 等待更新。
+`data` 为数据路径到值的对象；`callback: () => void` 无参数，普通函数的 `this` 指向实例，返回值不被消费。更新默认入队，传入数据会修改实例状态，不是仅用于本次显示的临时数据，不应借此修改 props。回调等待本次视图更新完成，方法返回 `undefined`，不能通过 `await $forceUpdate()` 等待更新。
 
 Web 的参数支持差异见 [Web 更新差异](../web/web-script-reference.md#强制更新)。
 
