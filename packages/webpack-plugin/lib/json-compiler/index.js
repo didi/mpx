@@ -45,7 +45,6 @@ module.exports = function (content) {
   const localSrcMode = queryObj.mode
   const srcMode = localSrcMode || globalSrcMode
   const projectRoot = mpx.projectRoot
-  const usingComponentsNameMap = JSON.parse(queryObj.usingComponentsNameMap)
 
   const isApp = !(pagesMap[resourcePath] || componentsMap[resourcePath])
   const publicPath = this._compilation.outputOptions.publicPath || ''
@@ -289,7 +288,8 @@ module.exports = function (content) {
   }
 
   const processOptimizeSize = (json, callback) => {
-    if (mpx.optimizeSize && isProductionLikeMode(this)) {
+    if (mpx.optimizeSize && isProductionLikeMode(this) && queryObj.usingComponentsNameMap) {
+      const usingComponentsNameMap = JSON.parse(queryObj.usingComponentsNameMap)
       // placeholder 替换
       if (json.componentPlaceholder) {
         const newComponentPlaceholder = {}
