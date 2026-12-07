@@ -117,6 +117,7 @@ let i18nInjectableComputed = []
 let hasOptionalChaining = false
 let processingTemplate = false
 const rulesResultMap = new Map()
+let usingComponents = []
 let usingComponentsInfo = {}
 let componentGenerics = {}
 
@@ -639,10 +640,8 @@ function parse (template, options) {
   componentGenerics = options.componentGenerics || {}
 
   if (typeof options.usingComponentsInfo === 'string') options.usingComponentsInfo = JSON.parse(options.usingComponentsInfo)
-  // usingComponents = Object.keys(options.usingComponentsInfo)
-  usingComponentsInfo = options.usingComponentsInfo
-  options.usingComponentsNameMap = options.usingComponentsNameMap || {}
-  const usingComponents = Object.keys(options.usingComponentsNameMap)
+  usingComponentsInfo = options.usingComponentsInfo || {}
+  usingComponents = Object.keys(usingComponentsInfo)
 
   const _warn = content => {
     const currentElementRuleResult = rulesResultMap.get(currentEl) || rulesResultMap.set(currentEl, {
@@ -779,7 +778,7 @@ function parse (template, options) {
           parent: currentParent
         }
         children.push(el)
-        runtimeCompile ? processTextDynamic(el) : processText(el, options, meta)
+        runtimeCompile ? processTextDynamic(el) : processText(el, meta)
       }
     },
     comment: function comment (text) {
@@ -1000,16 +999,14 @@ function addGenericInfo (meta, genericHash, genericValue) {
   meta.genericsInfo.map[genericValue] = true
 }
 
-function processComponentIs (el, options) {
+function processComponentIs (el) {
   if (el.tag !== 'component') {
     return
   }
 
-  options = options || {}
-  const usingComponents = Object.keys(options.usingComponentsNameMap)
   const range = getAndRemoveAttr(el, 'range').val
   const isInRange = makeMap(range || '')
-  el.components = (usingComponents).filter(i => {
+  el.components = usingComponents.filter(i => {
     if (!range) return true
     return isInRange(i)
   })
@@ -1898,9 +1895,9 @@ function processRefReact (el, meta) {
   }
 }
 
-function processRef (el, options, meta) {
+function processRef (el, meta) {
   const val = getAndRemoveAttr(el, config[mode].directive.ref).val
-  const type = isComponentNode(el, options) ? 'component' : 'node'
+  const type = isComponentNode(el) ? 'component' : 'node'
   if (val) {
     if (!meta.refs) {
       meta.refs = []
@@ -1970,7 +1967,7 @@ function postProcessWxs (el, meta) {
 
 const spreadREG = /\{\s*\.\.\.\s*([^,{]+?)\s*\}/g
 
-function processAttrs (el, options) {
+function processAttrs (el) {
   el.attrsList.forEach((attr) => {
     const isTemplateData = el.tag === 'template' && attr.name === 'data'
     const needWrap = isTemplateData && mode !== 'swan'
@@ -1989,7 +1986,7 @@ function processAttrs (el, options) {
     const parsed = parseMustacheWithContext(value)
     if (parsed.hasBinding) {
       // 该属性判断用于提供给运行时对于计算属性作为props传递时提出警告
-      const isProps = isComponentNode(el, options) && !(attr.name === 'class' || attr.name === 'style')
+      const isProps = isComponentNode(el) && !(attr.name === 'class' || attr.name === 'style')
       let result = parsed.result
       if (isTemplateData) {
         result = result.replace(spreadREG, '$1')
@@ -2166,7 +2163,7 @@ function postProcessIfReact (el) {
   }
 }
 
-function processText (el, options, meta) {
+function processText (el, meta) {
   if (el.type !== 3 || el.isComment) {
     return
   }
@@ -2176,13 +2173,13 @@ function processText (el, options, meta) {
   }
   el.text = parsed.val
   if (isReact(mode)) {
-    processWrapTextReact(el, options, meta)
+    processWrapTextReact(el, meta)
   }
 }
 
 // RN中裸文字需被Text包裹
 // 为了批量修改Text默认属性，如allowFontScaling，使用mpx-simple-text进行包裹
-function processWrapTextReact (el, options, meta) {
+function processWrapTextReact (el, meta) {
   const parent = el.parent
   const parentTag = parent.tag
   if (parentTag !== 'mpx-text' && parentTag !== 'mpx-simple-text' && parentTag !== 'Text' && parentTag !== 'wxs') {
@@ -2207,7 +2204,7 @@ function processWrapTextReact (el, options, meta) {
     replaceNode(el, wrapper, true)
     addChild(wrapper, el)
     processBuiltInComponents(wrapper, meta)
-    processAttrs(wrapper, options)
+    processAttrs(wrapper)
   }
 }
 
@@ -2309,20 +2306,20 @@ function isRealNode (el) {
   return !virtualNodeTagMap[el.tag]
 }
 
-function isComponentNode (el, options) {
-  return options.usingComponentsNameMap[el.tag] || el.tag === 'component' || componentGenerics[el.tag]
+function isComponentNode (el) {
+  return usingComponents.includes(el.tag) || el.tag === 'component' || componentGenerics[el.tag]
 }
 
 function getComponentInfo (el) {
   return usingComponentsInfo[el.tag] || {}
 }
 
-function isReactComponent (el, options) {
-  return !isComponentNode(el, options) && isRealNode(el) && !el.isBuiltIn
+function isReactComponent (el) {
+  return !isComponentNode(el) && isRealNode(el) && !el.isBuiltIn
 }
 
 function processExternalClasses (el, options) {
-  const isComponent = isComponentNode(el, options)
+  const isComponent = isComponentNode(el)
   const classLikeAttrNames = isComponent ? ['class'].concat(options.externalClasses) : ['class']
 
   classLikeAttrNames.forEach((classLikeAttrName) => {
@@ -2481,7 +2478,7 @@ function postProcessAliComponentRootView (el, options, meta) {
 
   replaceNode(el, componentWrapView, true)
   addChild(componentWrapView, el)
-  processAttrs(componentWrapView, options)
+  processAttrs(componentWrapView)
   postMoveBaseDirective(componentWrapView, el)
 
   if (runtimeCompile) {
@@ -2532,7 +2529,7 @@ function getVirtualHostRoot (options, meta) {
   return getTempNode()
 }
 
-function processShow (el, options, root) {
+function processShow (el, root) {
   let { val: show, has } = getAndRemoveAttr(el, config[mode].directive.show)
   if (mode === 'swan') show = wrapMustache(show)
   if (has && show === undefined) {
@@ -2543,7 +2540,7 @@ function processShow (el, options, root) {
     show = has ? `{{${parseMustacheWithContext(show).result}&&mpxShow}}` : '{{mpxShow}}'
   }
   if (show === undefined) return
-  if (isComponentNode(el, options) && getComponentInfo(el).hasVirtualHost) {
+  if (isComponentNode(el) && getComponentInfo(el).hasVirtualHost) {
     if (show === '') {
       show = '{{false}}'
     }
@@ -2768,7 +2765,7 @@ function processElement (el, root, options, meta) {
   }
 
   if (isReact(mode)) {
-    const pass = isReactComponent(el, options)
+    const pass = isReactComponent(el)
     // 收集内建组件
     processBuiltInComponents(el, meta)
     // 预处理代码维度条件编译
@@ -2779,10 +2776,10 @@ function processElement (el, root, options, meta) {
     if (!pass) {
       processEventReact(el, options)
       processComponentGenerics(el, meta)
-      processComponentIs(el, options)
+      processComponentIs(el)
       processSlotReact(el, meta)
     }
-    processAttrs(el, options)
+    processAttrs(el)
     return
   }
 
@@ -2802,7 +2799,7 @@ function processElement (el, root, options, meta) {
   processFor(el)
 
   if (!isNative) {
-    if (!isTemplate) processRef(el, options, meta)
+    if (!isTemplate) processRef(el, meta)
     if (runtimeCompile) {
       processClassDynamic(el)
       processStyleDynamic(el)
@@ -2810,12 +2807,12 @@ function processElement (el, root, options, meta) {
       processClass(el, meta)
       processStyle(el, meta)
     }
-    processShow(el, options, root)
+    processShow(el, root)
     processEvent(el, options)
-    if (!isTemplate) processComponentIs(el, options)
+    if (!isTemplate) processComponentIs(el)
   }
 
-  processAttrs(el, options)
+  processAttrs(el)
 }
 
 function closeElement (el, options, meta) {
@@ -2844,7 +2841,7 @@ function closeElement (el, options, meta) {
         }
       })
     }
-    if (isComponentNode(el, options) && !getComponentInfo(el).hasVirtualHost && mode === 'ali' && el.tag !== 'component') {
+    if (isComponentNode(el) && !getComponentInfo(el).hasVirtualHost && mode === 'ali' && el.tag !== 'component') {
       postProcessAliComponentRootView(el, options, meta)
     }
   }
@@ -2927,7 +2924,7 @@ function postProcessComponentIs (el, postProcessChild) {
 }
 
 function processOptimizeSize (root, options) {
-  const { usingComponentsNameMap } = options
+  const usingComponentsNameMap = options.usingComponentsNameMap || {}
   function walkNode (root, callback) {
     if (!root) return
     callback(root)

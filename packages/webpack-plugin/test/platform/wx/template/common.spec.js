@@ -6,6 +6,18 @@ describe('common spec case', function () {
     errorFn.mockClear()
   })
 
+  it('should recognize globally registered components without a name map', () => {
+    const input = '<view><component is="{{kind}}" range="global-card"/><global-card wx:show="{{visible}}"/></view>'
+    const output = compileTemplate(input, {
+      mode: 'wx',
+      usingComponentsInfo: { 'global-card': { hasVirtualHost: true } }
+    })
+
+    expect(output).toContain('<global-card wx:if=')
+    expect(output).toContain('<global-card mpxShow="{{visible}}"/>')
+    expect(warnFn).not.toHaveBeenCalled()
+  })
+
   it('should not report error about transform if node removed', () => {
     const input = `
     <view>test</view>
