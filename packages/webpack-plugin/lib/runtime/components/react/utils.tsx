@@ -1503,19 +1503,26 @@ export function resolveFontFamilyFallback<T extends TextStyle | undefined> (
   const fallbackMap = global.__mpx?.config?.rnConfig?.fontFamilyFallback
   if (!fallbackMap || !hasOwn(fallbackMap, textStyle.fontFamily)) return textStyle
   const fallback = fallbackMap[textStyle.fontFamily]
-  if (!isObject(fallback)) return textStyle
+  if (!isObject(fallback) || Array.isArray(fallback)) return textStyle
 
   const targetStyle = textStyle as Record<string, any>
   const fallbackStyle = fallback as Record<string, any>
   Object.keys(fallbackStyle).forEach((key) => {
+    const val = fallbackStyle[key]
     if (key === 'fontFamily') {
-      if (fallbackStyle.fontFamily) {
-        targetStyle.fontFamily = fallbackStyle.fontFamily
-      } else {
+      if (typeof val === 'string' && val) {
+        targetStyle.fontFamily = val
+      } else if (val === undefined || val === '') {
         delete targetStyle.fontFamily
       }
-    } else if (targetStyle[key] == null) {
-      targetStyle[key] = fallbackStyle[key]
+    } else if (val !== undefined && targetStyle[key] == null) {
+      if (key === 'fontWeight' && isNumber(val)) {
+        targetStyle[key] = '' + val
+      } else if (isObject(val)) {
+        targetStyle[key] = Array.isArray(val) ? val.slice() : extendObject({}, val)
+      } else {
+        targetStyle[key] = val
+      }
     }
   })
 

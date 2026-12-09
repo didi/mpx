@@ -559,8 +559,9 @@ Record<string, Partial<TextStyle>>
 
 当节点最终合并后的 `fontFamily` 命中配置表中的键时，按以下规则合并：
 
-- 显式包含 `fontFamily` 键时：非空值替换原 `fontFamily`；传 `undefined` 或空字符串 `''` 则移除原 `fontFamily`（回落到系统默认字体）；未声明该键时保留原 `fontFamily`。
-- 其余标准 RN `TextStyle` 属性（如 `fontWeight`、`fontStyle`、`includeFontPadding` 等）：仅在节点未显式声明该属性（含未继承）时作为兜底写入，用户显式声明的值始终优先。
+- 显式包含 `fontFamily` 键时：非空字符串替换原 `fontFamily`；传 `undefined` 或空字符串 `''` 则移除原 `fontFamily`（恢复系统默认字体或外层 `<text>` 的原生继承；若嵌套 `<text>` 场景需强制重置，请显式指定目标端系统字体名）；未声明该键时保留原 `fontFamily`。
+- 其余标准 RN `TextStyle` 属性（如 `fontWeight`、`fontStyle`、`includeFontPadding` 等）：仅在节点未显式声明该属性（含未继承）时作为兜底写入，用户显式声明的值始终优先；数值型 `fontWeight` 会自动转为字符串。
+- 兜底样式仅作用于当前节点渲染，不覆盖组件内建默认样式（如 `input` 默认 `padding`），也不参与向子节点的样式透传和百分比字号计算基准。
 
 ```js
 import mpx from '@mpxjs/core'
