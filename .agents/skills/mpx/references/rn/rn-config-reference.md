@@ -116,6 +116,7 @@ if (__mpx_mode__ === 'ios' || __mpx_mode__ === 'android' || __mpx_mode__ === 'ha
 | --- | --- | --- | --- |
 | `defaultBoxSizing` | `string` | `'content-box'` | 节点未显式声明 `box-sizing` 时使用的默认盒模型，可设为 `'border-box'`。 |
 | `allowFontScaling` | `boolean` | 未设置，按 `false` 处理 | 文本类基础组件是否跟随系统字体缩放；组件显式传入的 `allowFontScaling` 优先。 |
+| `fontFamilyFallback` | `Record<string, Partial<TextStyle>>` | 未设置 | 按最终 `fontFamily` 为 `text`、容器内裸文本及 `input` / `textarea` 补充标准 RN 文本样式兜底；配置项含 `fontFamily` 键时替换（`undefined` 或空串则清除），其余属性仅在节点未显式设置时生效，用户显式声明优先。 |
 | `dimensionsBase` | `'window' \| 'screen'` | `'window'` | `rpx` / `vw` / `vh`、媒体查询与 `onResize` 的尺寸基准；首次读取后保持不变，应在首次尺寸计算前配置。 |
 | `customDimensions` | `Function` | 未设置 | `({ window, screen }) => ({ window, screen })`，同步返回完整尺寸对象，或不返回以沿用原始尺寸；window/screen 均含 `width/height/scale/fontScale: number`。框架按 `dimensionsBase` 选取处理后的尺寸进行样式换算。 |
 | `getBottomVirtualHeight` | `Function` | 未设置 | `() => number`，修正 Android 非横屏场景下底部虚拟区域高度；未配置时采用安全区域底部 inset，横屏时使用屏幕与窗口高度差。 |

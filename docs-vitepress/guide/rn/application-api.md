@@ -546,3 +546,33 @@ mpx.config.rnConfig.getBottomVirtualHeight = () => {
   return Math.max(initialWindowMetrics?.insets?.bottom || 0 , (screenDimensions.height - windowDimensions.height - ReactNative.StatusBar.currentHeight) || 0, 0)
 }
 ```
+
+### 字体兜底样式映射 {#font-family-fallback}
+
+#### mpx.config.rnConfig.fontFamilyFallback
+
+```ts
+Record<string, Partial<TextStyle>>
+```
+
+用于为 RN 文本类组件（`text`、容器内自动包裹的裸文本、`input`、`textarea`）配置按 `fontFamily` 命中的全局兜底样式，解决部分字体（如 iOS 字体 PostScript 名）在 Android / HarmonyOS 等端不生效或跨端字体名不一致的问题。
+
+当节点最终合并后的 `fontFamily` 命中配置表中的键时，按以下规则合并：
+
+- 显式包含 `fontFamily` 键时：非空值替换原 `fontFamily`；传 `undefined` 或空字符串 `''` 则移除原 `fontFamily`（回落到系统默认字体）；未声明该键时保留原 `fontFamily`。
+- 其余标准 RN `TextStyle` 属性（如 `fontWeight`、`fontStyle`、`includeFontPadding` 等）：仅在节点未显式声明该属性（含未继承）时作为兜底写入，用户显式声明的值始终优先。
+
+```js
+import mpx from '@mpxjs/core'
+
+if (__mpx_mode__ === 'android') {
+  mpx.config.rnConfig.fontFamilyFallback = {
+    // Android 默认缺少 PingFangSC 系列字体时，用 bold / normal 兜底字重
+    'PingFangSC-Semibold': { fontWeight: 'bold' },
+    // 嵌套 <text> 场景显式兜底 normal，避免子级继承父级加粗字重
+    'PingFangSC-Regular': { fontWeight: 'normal' },
+    // 跨端字体别名映射（替换为宿主实际安装的字体名）
+    'DINAlternate-Bold': { fontFamily: 'din_alternate_bold', fontWeight: 'bold' }
+  }
+}
+```

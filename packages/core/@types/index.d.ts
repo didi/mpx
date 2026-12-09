@@ -8,7 +8,7 @@
 /// <reference path="./node.d.ts" />
 
 import type { GetComputedType } from '@mpxjs/store'
-import type { ScaledSize } from 'react-native'
+import type { ScaledSize, TextStyle } from 'react-native'
 import type { ComponentType } from 'react'
 export * from '@mpxjs/store'
 
@@ -455,6 +455,15 @@ export interface RnConfig {
    * @default false
    */
   allowFontScaling?: boolean
+
+  /**
+   * RN 文本类组件字体兜底样式映射表，用于解决部分字体（如 iOS 字体 PostScript 名）在 Android / 鸿蒙等端不生效或字体名不一致的问题。
+   *
+   * 键为 `fontFamily` 名称，值为标准 RN `TextStyle` 对象：
+   * - 显式声明 `fontFamily` 键时执行替换（传 `undefined` 或空字符串则移除原 `fontFamily`）；未声明该键时保留原 `fontFamily`。
+   * - 其余文本样式属性（如 `fontWeight`、`fontStyle` 等）仅在节点未显式声明该属性时作为兜底生效，用户显式设置优先。
+   */
+  fontFamilyFallback?: Record<string, Partial<TextStyle>>
 
   /**
    * 控制首页回退按钮是否展示，并监听点击事件。
