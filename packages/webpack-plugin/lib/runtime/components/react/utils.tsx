@@ -1496,6 +1496,39 @@ export function resolveTextLineHeightPercentStyle<T extends TextStyle | undefine
   return textStyle
 }
 
+export function resolveFontFamilyFallback<T extends TextStyle | undefined> (
+  textStyle: T
+): T {
+  if (!textStyle || typeof textStyle.fontFamily !== 'string') return textStyle
+  const fallbackMap = global.__mpx?.config?.rnConfig?.fontFamilyFallback
+  if (!fallbackMap || !hasOwn(fallbackMap, textStyle.fontFamily)) return textStyle
+  const fallback = fallbackMap[textStyle.fontFamily]
+  if (!isObject(fallback) || Array.isArray(fallback)) return textStyle
+
+  const targetStyle = textStyle as Record<string, any>
+  const fallbackStyle = fallback as Record<string, any>
+  Object.keys(fallbackStyle).forEach((key) => {
+    const val = fallbackStyle[key]
+    if (key === 'fontFamily') {
+      if (typeof val === 'string' && val) {
+        targetStyle.fontFamily = val
+      } else if (val === undefined || val === '') {
+        delete targetStyle.fontFamily
+      }
+    } else if (val !== undefined && targetStyle[key] == null) {
+      if (key === 'fontWeight' && isNumber(val)) {
+        targetStyle[key] = '' + val
+      } else if (isObject(val)) {
+        targetStyle[key] = Array.isArray(val) ? val.slice() : extendObject({}, val)
+      } else {
+        targetStyle[key] = val
+      }
+    }
+  })
+
+  return textStyle
+}
+
 /**
  * 用法等同于 useEffect，但是会忽略首次执行，只在依赖更新时执行
  */
