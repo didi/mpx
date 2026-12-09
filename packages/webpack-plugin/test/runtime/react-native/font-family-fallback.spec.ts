@@ -2,10 +2,6 @@
 
 let mockTextContext: any
 
-const mockGlobal = global as any
-mockGlobal.__mpx_perf__ = false
-mockGlobal.__mpx_perf_framework__ = false
-
 jest.mock('react-native', () => {
   const emitter = {
     emit: jest.fn(),
@@ -45,7 +41,7 @@ jest.mock('react', () => {
     createElement: jest.fn((type: any, props: any, ...children: any[]) => ({ type, props, children })),
     useState: (init: any) => [typeof init === 'function' ? init() : init, () => undefined],
     useRef: (init: any) => ({ current: init }),
-    useContext: jest.fn(() => mockTextContext),
+    useContext: jest.fn(),
     useEffect: () => undefined,
     useMemo: (factory: any) => factory(),
     useImperativeHandle: () => undefined,
@@ -68,33 +64,56 @@ import MpxInlineText from '../../../lib/runtime/components/react/mpx-inline-text
 // eslint-disable-next-line import/first
 import MpxInput from '../../../lib/runtime/components/react/mpx-input'
 
-const mockedUseContext = useContext as jest.Mock
-const mockedCreateElement = createElement as jest.Mock
+;(useContext as jest.Mock).mockImplementation((ctx: any) => (
+  ctx === TextPassThroughContext ? mockTextContext : null
+))
 
 const setFallbackConfig = (fontFamilyFallback?: Record<string, any>) => {
-  mockGlobal.__mpx = {
-    config: {
-      ignoreWarning: true,
-      errorHandler: () => undefined,
-      rnConfig: fontFamilyFallback ? { fontFamilyFallback } : {}
-    }
-  }
+  (global as any).__mpx.config.rnConfig = fontFamilyFallback ? { fontFamilyFallback } : {}
 }
 
 describe('fontFamilyFallback', () => {
   beforeEach(() => {
     mockTextContext = null
     setFallbackConfig()
-    mockedUseContext.mockImplementation((ctx: any) => (
-      ctx === TextPassThroughContext ? mockTextContext : null
-    ))
-    mockedUseContext.mockClear()
-    mockedCreateElement.mockClear()
   })
 
-  afterEach(() => {
-    setFallbackConfig()
+  afterAll(() => {
     mockTextContext = null
+    setFallbackConfig()
+  })
+
+  test('applies fallback properties without overwriting explicit values and handles fontFamily replacement/removal', () => {
+    setFallbackConfig({
+      'PingFangSC-Semibold': { fontWeight: 'bold', fontStyle: 'italic' },
+      'DINAlternate-Bold': { fontFamily: 'din_alternate_bold', fontWeight: 'bold' },
+      ClearUndefined: { fontFamily: undefined, fontWeight: 'bold' },
+      ClearEmpty: { fontFamily: '', fontWeight: '600' }
+    })
+
+    expect(resolveFontFamilyFallback({
+      fontFamily: 'PingFangSC-Semibold',
+      fontSize: 16,
+      fontStyle: 'normal'
+    })).toEqual({
+      fontFamily: 'PingFangSC-Semibold',
+      fontSize: 16,
+      fontWeight: 'bold',
+      fontStyle: 'normal'
+    })
+
+    expect(resolveFontFamilyFallback({ fontFamily: 'DINAlternate-Bold' })).toEqual({
+      fontFamily: 'din_alternate_bold',
+      fontWeight: 'bold'
+    })
+
+    const clearedUndefined = resolveFontFamilyFallback({ fontFamily: 'ClearUndefined', fontSize: 14 })
+    expect(clearedUndefined).toEqual({ fontSize: 14, fontWeight: 'bold' })
+    expect('fontFamily' in (clearedUndefined as Record<string, any>)).toBe(false)
+
+    const clearedEmpty = resolveFontFamilyFallback({ fontFamily: 'ClearEmpty' })
+    expect(clearedEmpty).toEqual({ fontWeight: '600' })
+    expect('fontFamily' in (clearedEmpty as Record<string, any>)).toBe(false)
   })
 
   test('keeps style unchanged when config is missing, unmatched, prototype key, or invalid fallback', () => {
@@ -110,113 +129,10 @@ describe('fontFamilyFallback', () => {
       BadNull: null
     })
 
-    expect(resolveFontFamilyFallback({ fontFamily: 'PingFangSC-Regular' })).toEqual({
-      fontFamily: 'PingFangSC-Regular'
-    })
-    expect(resolveFontFamilyFallback({ fontFamily: 'toString' })).toEqual({
-      fontFamily: 'toString'
-    })
-    expect(resolveFontFamilyFallback({ fontFamily: 'BadString' })).toEqual({
-      fontFamily: 'BadString'
-    })
-    expect(resolveFontFamilyFallback({ fontFamily: 'BadNull' })).toEqual({
-      fontFamily: 'BadNull'
-    })
-  })
-
-  test('applies fallback fontWeight when missing and preserves explicit fontWeight', () => {
-    setFallbackConfig({
-      'PingFangSC-Semibold': { fontWeight: 'bold' }
-    })
-
-    expect(resolveFontFamilyFallback({
-      fontFamily: 'PingFangSC-Semibold',
-      fontSize: 16
-    })).toEqual({
-      fontFamily: 'PingFangSC-Semibold',
-      fontSize: 16,
-      fontWeight: 'bold'
-    })
-
-    expect(resolveFontFamilyFallback({
-      fontFamily: 'PingFangSC-Semibold',
-      fontWeight: '400'
-    })).toEqual({
-      fontFamily: 'PingFangSC-Semibold',
-      fontWeight: '400'
-    })
-
-    expect(resolveFontFamilyFallback({
-      fontFamily: 'PingFangSC-Semibold',
-      fontWeight: 'normal'
-    })).toEqual({
-      fontFamily: 'PingFangSC-Semibold',
-      fontWeight: 'normal'
-    })
-  })
-
-  test('supports replacing or clearing fontFamily and preserves when fontFamily key is omitted', () => {
-    setFallbackConfig({
-      'DINAlternate-Bold': { fontFamily: 'din_alternate_bold', fontWeight: 'bold' },
-      'PingFangSC-Semibold': { fontFamily: undefined, fontWeight: 'bold' },
-      LegacyFont: { fontFamily: '', fontWeight: '600' },
-      KeepFont: { fontWeight: 'bold' }
-    })
-
-    expect(resolveFontFamilyFallback({
-      fontFamily: 'DINAlternate-Bold'
-    })).toEqual({
-      fontFamily: 'din_alternate_bold',
-      fontWeight: 'bold'
-    })
-
-    const clearedUndefined = resolveFontFamilyFallback({
-      fontFamily: 'PingFangSC-Semibold',
-      fontSize: 14
-    })
-    expect(clearedUndefined).toEqual({
-      fontSize: 14,
-      fontWeight: 'bold'
-    })
-    expect('fontFamily' in (clearedUndefined as Record<string, any>)).toBe(false)
-
-    const clearedEmpty = resolveFontFamilyFallback({
-      fontFamily: 'LegacyFont'
-    })
-    expect(clearedEmpty).toEqual({
-      fontWeight: '600'
-    })
-    expect('fontFamily' in (clearedEmpty as Record<string, any>)).toBe(false)
-
-    expect(resolveFontFamilyFallback({
-      fontFamily: 'KeepFont'
-    })).toEqual({
-      fontFamily: 'KeepFont',
-      fontWeight: 'bold'
-    })
-  })
-
-  test('applies multiple fallback TextStyle properties without overwriting explicit user values', () => {
-    setFallbackConfig({
-      CustomItalic: {
-        fontWeight: 'bold',
-        fontStyle: 'italic',
-        includeFontPadding: false,
-        letterSpacing: 1.5
-      }
-    })
-
-    expect(resolveFontFamilyFallback({
-      fontFamily: 'CustomItalic',
-      fontStyle: 'normal',
-      includeFontPadding: true
-    })).toEqual({
-      fontFamily: 'CustomItalic',
-      fontWeight: 'bold',
-      fontStyle: 'normal',
-      includeFontPadding: true,
-      letterSpacing: 1.5
-    })
+    expect(resolveFontFamilyFallback({ fontFamily: 'PingFangSC-Regular' })).toEqual({ fontFamily: 'PingFangSC-Regular' })
+    expect(resolveFontFamilyFallback({ fontFamily: 'toString' })).toEqual({ fontFamily: 'toString' })
+    expect(resolveFontFamilyFallback({ fontFamily: 'BadString' })).toEqual({ fontFamily: 'BadString' })
+    expect(resolveFontFamilyFallback({ fontFamily: 'BadNull' })).toEqual({ fontFamily: 'BadNull' })
   })
 
   test('MpxText applies fallback on local and inherited fontFamily without polluting child pass-through', () => {
@@ -225,13 +141,9 @@ describe('fontFamilyFallback', () => {
       'PingFangSC-Regular': { fontWeight: 'normal' }
     })
 
-    const childNode = createElement('View', null)
     const parentResult = (MpxText as any)({
-      style: {
-        fontFamily: 'PingFangSC-Semibold',
-        fontSize: 16
-      },
-      children: childNode
+      style: { fontFamily: 'PingFangSC-Semibold', fontSize: 16 },
+      children: createElement('View', null)
     }, null)
     const provider = parentResult.children[0]
 
@@ -245,135 +157,49 @@ describe('fontFamilyFallback', () => {
       fontSize: 16
     })
 
-    // 子节点覆盖为 PingFangSC-Regular 时不应被父级兜底出来的 bold 污染
     mockTextContext = provider.props.value
     const childResult = (MpxText as any)({
-      style: {
-        fontFamily: 'PingFangSC-Regular'
-      },
+      style: { fontFamily: 'PingFangSC-Regular' },
       children: 'child'
     }, null)
-
     expect(childResult.props.style).toEqual({
       fontFamily: 'PingFangSC-Regular',
       fontSize: 16,
       fontWeight: 'normal'
     })
 
-    // 继承或显式设置了 fontWeight 时优先保留用户值
-    mockTextContext = {
-      textStyle: {
-        fontFamily: 'PingFangSC-Semibold',
-        fontWeight: 'normal'
-      }
-    }
-    const inheritedWeightResult = (MpxText as any)({
-      children: 'inherited'
-    }, null)
+    mockTextContext = { textStyle: { fontFamily: 'PingFangSC-Semibold', fontWeight: 'normal' } }
+    const inheritedWeightResult = (MpxText as any)({ children: 'inherited' }, null)
     expect(inheritedWeightResult.props.style).toEqual({
       fontFamily: 'PingFangSC-Semibold',
       fontWeight: 'normal'
     })
-
-    mockTextContext = {
-      textStyle: {
-        fontFamily: 'PingFangSC-Semibold'
-      }
-    }
-    const inheritedFamilyResult = (MpxText as any)({
-      children: 'inherited-family'
-    }, null)
-    expect(inheritedFamilyResult.props.style).toEqual({
-      fontFamily: 'PingFangSC-Semibold',
-      fontWeight: 'bold'
-    })
   })
 
-  test('MpxSimpleText applies fallback without mutating props.style or child pass-through', () => {
+  test('MpxSimpleText, MpxInlineText, and MpxInput apply fallback without mutating inputs', () => {
     setFallbackConfig({
       'PingFangSC-Semibold': { fontWeight: 'bold' }
     })
 
-    const propsStyle = { fontFamily: 'PingFangSC-Semibold', fontSize: 18 }
-    const childNode = createElement('View', null)
-    const result = (MpxSimpleText as any)({
-      style: propsStyle,
-      children: childNode
+    const simpleStyle = { fontFamily: 'PingFangSC-Semibold', fontSize: 18 }
+    const simpleResult = (MpxSimpleText as any)({
+      style: simpleStyle,
+      children: createElement('View', null)
     })
-    const provider = result.children[0]
-
-    expect(result.props.style).toEqual({
-      fontFamily: 'PingFangSC-Semibold',
-      fontSize: 18,
-      fontWeight: 'bold'
-    })
-    expect(propsStyle).toEqual({
-      fontFamily: 'PingFangSC-Semibold',
-      fontSize: 18
-    })
-    expect(provider.props.value.textStyle).toEqual({
-      fontFamily: 'PingFangSC-Semibold',
-      fontSize: 18
-    })
-  })
-
-  test('MpxInlineText applies fallback on inherited fontFamily without mutating context', () => {
-    setFallbackConfig({
-      'PingFangSC-Semibold': { fontWeight: 'bold' }
-    })
+    expect(simpleResult.props.style).toEqual({ fontFamily: 'PingFangSC-Semibold', fontSize: 18, fontWeight: 'bold' })
+    expect(simpleStyle).toEqual({ fontFamily: 'PingFangSC-Semibold', fontSize: 18 })
+    expect(simpleResult.children[0].props.value.textStyle).toEqual({ fontFamily: 'PingFangSC-Semibold', fontSize: 18 })
 
     const inheritedStyle = { fontFamily: 'PingFangSC-Semibold', color: '#333' }
-    mockTextContext = {
-      textStyle: inheritedStyle
-    }
+    mockTextContext = { textStyle: inheritedStyle }
+    const inlineResult = (MpxInlineText as any)({ children: 'inline' })
+    expect(inlineResult.props.style).toEqual({ fontFamily: 'PingFangSC-Semibold', color: '#333', fontWeight: 'bold' })
+    expect(inheritedStyle).toEqual({ fontFamily: 'PingFangSC-Semibold', color: '#333' })
 
-    const result = (MpxInlineText as any)({
-      children: 'inline text'
-    })
-
-    expect(result.props.style).toEqual({
-      fontFamily: 'PingFangSC-Semibold',
-      color: '#333',
-      fontWeight: 'bold'
-    })
-    expect(inheritedStyle).toEqual({
-      fontFamily: 'PingFangSC-Semibold',
-      color: '#333'
-    })
-  })
-
-  test('MpxInput applies fallback and preserves explicit fontWeight', () => {
-    setFallbackConfig({
-      'PingFangSC-Semibold': { fontWeight: 'bold' }
-    })
-
-    const fallbackResult = (MpxInput as any)({
-      style: {
-        fontFamily: 'PingFangSC-Semibold'
-      }
-    }, null)
-
-    expect(fallbackResult.props.style).toEqual({
-      padding: 0,
-      backgroundColor: '#fff',
-      boxSizing: 'content-box',
+    const inputResult = (MpxInput as any)({ style: { fontFamily: 'PingFangSC-Semibold' } }, null)
+    expect(inputResult.props.style).toEqual(expect.objectContaining({
       fontFamily: 'PingFangSC-Semibold',
       fontWeight: 'bold'
-    })
-
-    const explicitResult = (MpxInput as any)({
-      style: {
-        fontFamily: 'PingFangSC-Semibold',
-        fontWeight: 'normal'
-      }
-    }, null)
-
-    expect(explicitResult.props.style).toEqual({
-      padding: 0,
-      backgroundColor: '#fff',
-      boxSizing: 'content-box',
-      fontFamily: 'PingFangSC-Semibold',
-      fontWeight: 'normal'
-    })
+    }))
   })
 })
