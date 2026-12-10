@@ -78,7 +78,8 @@ const RuntimeGlobals = require('webpack/lib/RuntimeGlobals')
 const LoadAsyncChunkModule = require('./react/LoadAsyncChunkModule')
 const ExternalModule = require('webpack/lib/ExternalModule')
 const { RetryRuntimeModule, RetryRuntimeGlobal } = require('./retry-runtime-module')
-const { generateVariableNameBySource, isProductionLikeMode } = require('./utils/optimize-compress')
+const ComponentPathMap = require('./utils/component-path-map')
+const { isProductionLikeMode } = require('./utils/optimize-compress')
 require('./utils/check-core-version-match')
 
 const isStaticModule = module => {
@@ -98,6 +99,15 @@ const isStaticModule = module => {
 
 const outputFilename = '[name].js'
 const publicPath = '/'
+const shortOutputDirs = new Map([
+  ['component', 'c'],
+  ['styles', 's'],
+  ['wxs', 'w'],
+  ['template', 't']
+])
+const shortEntryPathRE = /(?:^|\/)(?:c\/[a-z][a-z0-9]*\/i|e\/[a-z][a-z0-9]*)$/
+const shortAssetPathRE = /(?:^|\/)(?:s\/[a-z][a-z0-9]*\.wxss|w\/[a-z][a-z0-9]*\.wxs|t\/[a-z][a-z0-9]*\.wxml|e\/[a-z][a-z0-9]*\.js)$/
+const outputPathReservationsKey = 'mpx output path reservations'
 
 const isChunkInPackage = (chunkName, packageName) => {
   return (new RegExp(`^${packageName}\\/`)).test(chunkName)
@@ -328,6 +338,23 @@ class MpxWebpackPlugin {
       errors.push('Multiple MpxWebpackPlugin instances exist in webpack compiler, please check webpack plugins config!')
     }
 
+    const optimizeComponentSize = this.options.mode === 'wx' && this.options.optimizeSize && isProductionLikeMode(compiler.options)
+    let componentPathMap
+    compiler.hooks.afterEnvironment.tap('MpxWebpackPlugin', () => {
+      if (optimizeComponentSize && typeof this.options.customOutputPath !== 'function') {
+        componentPathMap = new ComponentPathMap(path.join(compiler.context, '.cache', 'mpx-component-paths-v2'))
+      }
+      const cache = compiler.options.cache
+      if (cache && cache.type === 'filesystem') {
+        // Cached entries and assets contain output paths. Keep the original mappings but invalidate the old naming scheme.
+        const pathVersion = componentPathMap ? `v5:${componentPathMap.generation}` : optimizeComponentSize ? 'v1:custom' : 'v1:default'
+        cache.version = `${cache.version}|mpx-component-paths-${pathVersion}`
+      }
+    })
+    compiler.hooks.beforeCompile.tap('MpxWebpackPlugin', () => {
+      if (componentPathMap) componentPathMap.checkGeneration()
+    })
+
     // 将entry export标记为used且不可mangle，避免require.async生成的js chunk在生产环境下报错
     new FlagEntryExportAsUsedPlugin(true, 'entry').apply(compiler)
 
@@ -409,15 +436,50 @@ class MpxWebpackPlugin {
     compiler.options.resolve.plugins.push(dynamicPlugin)
 
     const optimization = compiler.options.optimization
+    const configuredSplitChunks = optimization.splitChunks || {}
+    const configuredCacheGroups = { ...configuredSplitChunks.cacheGroups }
+    const configuredChunkNames = [configuredSplitChunks.name, ...Object.values(configuredCacheGroups).map(group => group && group.name)]
+    const shortenDefaultBundles = optimizeComponentSize && typeof this.options.customOutputPath !== 'function' &&
+      !configuredChunkNames.some(name => typeof name === 'function')
+    const defaultRuntimeNames = new Map()
+    let entryNames
+    let reservedChunkNames
+    const getBundleName = (name) => {
+      if (!shortenDefaultBundles || !entryNames) return name
+      const shortName = name.replace(/bundle$/, 'b')
+      if (entryNames.has(shortName) || reservedChunkNames.has(shortName) || reservedChunkNames.has(name)) return name
+      return shortName
+    }
+
+    if (shortenDefaultBundles) {
+      compiler.hooks.thisCompilation.tap('MpxWebpackPluginBundleName', (compilation) => {
+        defaultRuntimeNames.clear()
+        entryNames = compilation.entries
+        reservedChunkNames = new Set(configuredChunkNames)
+        // Webpack chooses runtime names as entries are added. Wait for dynamic entries before reserving a shorter name.
+        compilation.hooks.finishModules.tap('MpxWebpackPluginBundleName', () => {
+          for (const [entryName, { options }] of entryNames) {
+            if (options.runtime && options.runtime !== defaultRuntimeNames.get(entryName)) reservedChunkNames.add(options.runtime)
+          }
+          for (const [entryName, name] of defaultRuntimeNames) {
+            const { options } = entryNames.get(entryName)
+            if (options.runtime === name) options.runtime = getBundleName(name)
+          }
+        })
+      })
+    }
     if (!isWeb(this.options.mode) && !isReact(this.options.mode)) {
       optimization.runtimeChunk = {
         name: (entrypoint) => {
+          let name = 'bundle'
           for (const packageName in mpx.independentSubpackagesMap) {
             if (hasOwn(mpx.independentSubpackagesMap, packageName) && isChunkInPackage(entrypoint.name, packageName)) {
-              return `${packageName}/bundle`
+              name = `${packageName}/bundle`
+              break
             }
           }
-          return 'bundle'
+          if (shortenDefaultBundles) defaultRuntimeNames.set(entrypoint.name, name)
+          return name
         }
       }
     }
@@ -434,9 +496,8 @@ class MpxWebpackPlugin {
         enforceSizeThreshold: Infinity,
         maxAsyncRequests: 30,
         maxInitialRequests: 30,
-        automaticNameDelimiter: '-',
-        cacheGroups: {}
-      }, optimization.splitChunks)
+        automaticNameDelimiter: '-'
+      }, configuredSplitChunks, { cacheGroups: configuredCacheGroups })
       splitChunksOptions.defaultSizeTypes = ['javascript', 'unknown']
       delete optimization.splitChunks
       splitChunksPlugin = new SplitChunksPlugin(splitChunksOptions)
@@ -529,7 +590,7 @@ class MpxWebpackPlugin {
             }
             return !isIndependent
           },
-          name: 'bundle',
+          name: getBundleName('bundle'),
           minChunks: 2,
           chunks: 'all'
         }
@@ -541,7 +602,7 @@ class MpxWebpackPlugin {
               return isChunkInPackage(chunk.name, packageName)
             })
           },
-          name: `${packageName}/bundle`,
+          name: getBundleName(`${packageName}/bundle`),
           minChunks: 2,
           priority: 100,
           chunks: 'all'
@@ -620,6 +681,11 @@ class MpxWebpackPlugin {
         }
 
         loaderContext.getMpx = () => {
+          if (componentPathMap) {
+            const buildInfo = loaderContext._module.buildInfo
+            if (!buildInfo.valueDependencies) buildInfo.valueDependencies = new Map()
+            buildInfo.valueDependencies.set(outputPathReservationsKey, compilation.valueCacheVersions.get(outputPathReservationsKey))
+          }
           return mpx
         }
       })
@@ -704,6 +770,9 @@ class MpxWebpackPlugin {
       compilation.warnings.push(...warnings)
       compilation.errors.push(...errors)
       const moduleGraph = compilation.moduleGraph
+      const shortAssetOwners = new Map()
+      const reservedEntryPaths = new Set()
+      if (componentPathMap) compilation.valueCacheVersions.set(outputPathReservationsKey, '')
 
       if (!compilation.__mpx__) {
         // init mpx
@@ -804,6 +873,8 @@ class MpxWebpackPlugin {
           transSubpackageRules: this.options.transSubpackageRules,
           optimizeRenderRules: this.options.optimizeRenderRules,
           optimizeSize: this.options.optimizeSize,
+          optimizeComponentSize,
+          optimizeOutputPaths: !!componentPathMap,
           reservedComponentName: this.options.reservedComponentName,
           pathHash: (resourcePath) => {
             if (this.options.pathHashMode === 'relative' && this.options.projectRoot) {
@@ -839,22 +910,27 @@ class MpxWebpackPlugin {
             }
             return entryNode
           },
-          getOutputPath: (resourcePath, type, { ext = '', conflictPath = '' } = {}) => {
+          getOutputPath: (resourcePath, type, { ext = '', conflictPath = '', packageRoot = '', isRequireAsync = false } = {}) => {
+            const shortDirectory = type === 'export' && isRequireAsync ? 'e' : shortOutputDirs.get(type)
+            if (componentPathMap && !conflictPath && shortDirectory) {
+              const key = toPosix(path.relative(compiler.context, resourcePath))
+              const scope = toPosix(path.join(packageRoot, shortDirectory))
+              const name = componentPathMap.get(scope, key)
+              const shortPath = type === 'component' ? path.join(shortDirectory, name, 'i') : path.join(shortDirectory, name)
+              const entryPath = type === 'component' || type === 'export'
+              if (!entryPath || !reservedEntryPaths.has(toPosix(path.join(packageRoot, shortPath)))) {
+                return shortPath + ext
+              }
+              // Explicit entries keep their paths. Preserve the alias reservation and use the legacy path for this build.
+            }
+
             const name = path.parse(resourcePath).name
             const hash = mpx.pathHash(resourcePath)
             const customOutputPath = this.options.customOutputPath
             if (conflictPath) return conflictPath.replace(/(\.[^\\/]+)?$/, match => hash + match)
             if (typeof customOutputPath === 'function') return customOutputPath(type, name, hash, ext, resourcePath).replace(/^\//, '')
 
-            if (type === 'component') {
-              if (this.options.optimizeSize && isProductionLikeMode(compiler.options)) {
-                const pathHash = generateVariableNameBySource(resourcePath, 'componentPath')
-                return path.join('c', pathHash, 'i' + ext)
-              } else {
-                return path.join('components', name + hash, 'i' + ext)
-              }
-            }
-            if (type === 'page') return path.join(type + 's', name + hash, 'index' + ext)
+            if (type === 'component' || type === 'page') return path.join(type + 's', name + hash, 'index' + ext)
             return path.join(type, name + hash + ext)
           },
           extractedFilesCache: new Map(),
@@ -868,7 +944,7 @@ class MpxWebpackPlugin {
               file = 'plugin.json'
             } else if (isStatic) {
               const packageRoot = queryObj.packageRoot || ''
-              file = toPosix(path.join(packageRoot, mpx.getOutputPath(resourcePath, type, { ext: typeExtMap[type] })))
+              file = toPosix(path.join(packageRoot, mpx.getOutputPath(resourcePath, type, { ext: typeExtMap[type], packageRoot })))
             } else {
               const appInfo = mpx.appInfo
               const pagesMap = mpx.pagesMap
@@ -898,6 +974,21 @@ class MpxWebpackPlugin {
             const currentResourceMap = resourceMap.main ? resourceMap[packageName] = resourceMap[packageName] || {} : resourceMap
             let alreadyOutputted = false
             if (outputPath) {
+              if (componentPathMap) {
+                // An explicit entry and a compressed resource can claim the same file through different resource maps.
+                const files = [resourceType === 'staticResource' ? outputPath : `${outputPath}.js`]
+                if (resourceType === 'page' || resourceType === 'component') files.push(`${outputPath}.json`, `${outputPath}.wxss`, `${outputPath}.wxml`)
+                const shortEntry = resourceType !== 'staticResource' && shortEntryPathRE.test(outputPath)
+                for (const file of files) {
+                  if (!shortEntry && !shortAssetPathRE.test(file)) continue
+                  const owner = shortAssetOwners.get(file)
+                  if (owner && owner !== resourcePath) {
+                    compilation.errors.push(new Error(`Output path [${file}] is claimed by both [${owner}] and [${resourcePath}].`))
+                  } else {
+                    shortAssetOwners.set(file, resourcePath)
+                  }
+                }
+              }
               if (!currentResourceMap[resourcePath] || currentResourceMap[resourcePath] === true) {
                 if (!recordOnly) {
                   // 在非recordOnly的模式下，进行输出路径冲突检测，如果存在输出路径冲突，则对输出路径进行重命名
@@ -932,7 +1023,7 @@ class MpxWebpackPlugin {
           // 2. 分包引用且主包引用过的资源输出至主包，不在当前分包重复输出
           // 3. 分包引用且无其他包引用的资源输出至当前分包
           // 4. 分包引用且其他分包也引用过的资源，重复输出至当前分包
-          getPackageInfo: ({ resource, resourceType, outputPath, issuerResource, warn, error }) => {
+          getPackageInfo: ({ resource, resourceType, outputPath, getDefaultOutputPath, issuerResource, warn, error }) => {
             let packageRoot = ''
             let packageName = 'main'
 
@@ -975,6 +1066,7 @@ class MpxWebpackPlugin {
               resourceMap[packageName] = resourceMap[packageName] || {}
             }
 
+            if (!outputPath && getDefaultOutputPath) outputPath = getDefaultOutputPath(packageRoot)
             if (outputPath) outputPath = toPosix(path.join(packageRoot, outputPath))
 
             return {
@@ -1119,6 +1211,18 @@ class MpxWebpackPlugin {
       const rawProcessModuleDependencies = compilation.processModuleDependencies
       compilation.processModuleDependencies = (module, callback) => {
         const presentationalDependencies = module.presentationalDependencies || []
+        if (componentPathMap) {
+          const reservationCount = reservedEntryPaths.size
+          // Replay reservations from the JSON dependencies before any of their entries can be added, including on cache hits.
+          for (const dep of presentationalDependencies) {
+            if (!(dep instanceof DynamicEntryDependency) || !dep.outputPath) continue
+            const outputPath = toPosix(path.join(dep.packageRoot, dep.outputPath))
+            if (shortEntryPathRE.test(outputPath)) reservedEntryPaths.add(outputPath)
+          }
+          if (reservedEntryPaths.size !== reservationCount) {
+            compilation.valueCacheVersions.set(outputPathReservationsKey, JSON.stringify([...reservedEntryPaths].sort()))
+          }
+        }
         const errors = []
         async.forEach(presentationalDependencies.filter((dep) => dep.mpxAction), (dep, callback) => {
           dep.mpxAction(module, compilation, (err) => {
@@ -1260,37 +1364,31 @@ class MpxWebpackPlugin {
 
         // 自动使用分包配置修改splitChunksPlugin配置
         if (splitChunksPlugin) {
-          let needInit = false
+          // Default groups belong to this compilation's entries and package layout.
+          const cacheGroups = { ...configuredCacheGroups }
           if (isWeb(mpx.mode) || isReact(mpx.mode)) {
             // web独立处理splitChunk
-            if (isWeb(mpx.mode) && !hasOwn(splitChunksOptions.cacheGroups, 'main')) {
-              splitChunksOptions.cacheGroups.main = {
+            if (isWeb(mpx.mode) && !hasOwn(cacheGroups, 'main')) {
+              cacheGroups.main = {
                 chunks: 'initial',
                 name: 'lib/index', // web 输出 chunk 路径和 rn 输出分包格式拉齐
                 test: /[\\/]node_modules[\\/]/
               }
-              needInit = true
             }
-            if (!hasOwn(splitChunksOptions.cacheGroups, 'async')) {
-              splitChunksOptions.cacheGroups.async = {
+            if (!hasOwn(cacheGroups, 'async')) {
+              cacheGroups.async = {
                 chunks: 'async',
                 name: 'async-common/index',
                 minChunks: 2,
                 minSize: 1
               }
-              needInit = true
             }
           } else {
             Object.keys(mpx.componentsMap).forEach((packageName) => {
-              if (!hasOwn(splitChunksOptions.cacheGroups, packageName)) {
-                splitChunksOptions.cacheGroups[packageName] = getPackageCacheGroup(packageName)
-                needInit = true
-              }
+              if (!hasOwn(cacheGroups, packageName)) cacheGroups[packageName] = getPackageCacheGroup(packageName)
             })
           }
-          if (needInit) {
-            splitChunksPlugin.options = new SplitChunksPlugin(splitChunksOptions).options
-          }
+          splitChunksPlugin.options = new SplitChunksPlugin({ ...splitChunksOptions, cacheGroups }).options
         }
       })
 
@@ -1773,6 +1871,9 @@ ${globalObject}.__mpxClearAsyncChunkCache = ${globalObject}.__mpxClearAsyncChunk
             relativePath = path.relative(path.dirname(chunkPath), relativePath)
             relativePath = fixRelative(relativePath, mpx.mode)
             relativePath = toPosix(relativePath)
+            if (mpx.optimizeOutputPaths && !mpx.isPluginMode && /[^/]+\.js$/.test(relativePath) && !relativePath.endsWith('.js.js')) {
+              relativePath = relativePath.slice(0, -3)
+            }
             if (index === 0) {
               // 引用runtime
               // 支付宝分包独立打包，通过全局context获取webpackJSONP

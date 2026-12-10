@@ -98,6 +98,7 @@ module.exports = function (content) {
           isNative,
           isStatic: true
         }
+        if (mpx.optimizeOutputPaths && !mpx.isPluginMode) extraOptions.issuerResource = this.resource
         requestString = getRequestString('template', { src, mode: localSrcMode }, extraOptions)
         break
       case config[mode].wxs.tag:

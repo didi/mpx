@@ -16,10 +16,10 @@ const { MPX_DISABLE_EXTRACTOR_CACHE, RESOLVE_IGNORED_ERR, JSON_JS_EXT } = requir
 const resolve = require('../utils/resolve')
 const resolveTabBarPath = require('../utils/resolve-tab-bar-path')
 const normalize = require('../utils/normalize')
+const hasOwn = require('../utils/has-own')
 const mpxViewPath = normalize.lib('runtime/components/ali/mpx-view.mpx')
 const mpxTextPath = normalize.lib('runtime/components/ali/mpx-text.mpx')
 const resolveMpxCustomElementPath = require('../utils/resolve-mpx-custom-element-path')
-const { isProductionLikeMode } = require('../utils/optimize-compress')
 
 module.exports = function (content) {
   const nativeCallback = this.async()
@@ -110,6 +110,10 @@ module.exports = function (content) {
   }
 
   const relativePath = useRelativePath ? publicPath + path.dirname(currentName) : ''
+  const shortestReference = mpx.optimizeOutputPaths && !useRelativePath && !runtimeCompile && !queryObj.mpxCustomElement && currentName && publicPath === '/'
+    ? { issuerPath: currentName, issuerPackage: packageName }
+    : undefined
+  const componentReferenceOptions = { relativePath, shortestReference }
 
   const copydir = (dir, context, callback) => {
     fs.readdir(dir, (err, files) => {
@@ -225,7 +229,7 @@ module.exports = function (content) {
   const processComponents = (components, context, callback) => {
     if (components) {
       async.eachOf(components, (component, name, callback) => {
-        processComponent(component, context, { relativePath }, (err, entry, { tarRoot, placeholder, resourcePath, queryObj = {} } = {}) => {
+        processComponent(component, context, componentReferenceOptions, (err, entry, { tarRoot, placeholder, resourcePath, queryObj = {} } = {}) => {
           if (err === RESOLVE_IGNORED_ERR) {
             delete components[name]
             return callback()
@@ -247,7 +251,7 @@ module.exports = function (content) {
             if (placeholder) {
               placeholder = normalizePlaceholder(placeholder)
               if (placeholder.resource) {
-                processComponent(placeholder.resource, projectRoot, { relativePath }, (err, entry) => {
+                processComponent(placeholder.resource, projectRoot, componentReferenceOptions, (err, entry) => {
                   if (err) return callback(err)
                   fillInComponentPlaceholder(name, placeholder.name, entry)
                   callback()
@@ -288,30 +292,18 @@ module.exports = function (content) {
   }
 
   const processOptimizeSize = (json, callback) => {
-    if (mpx.optimizeSize && isProductionLikeMode(this) && queryObj.usingComponentsNameMap) {
+    if (mpx.optimizeComponentSize && queryObj.usingComponentsNameMap) {
       const usingComponentsNameMap = JSON.parse(queryObj.usingComponentsNameMap)
-      // placeholder 替换
+      const getComponentName = name => hasOwn(usingComponentsNameMap, name) ? usingComponentsNameMap[name] : name
       if (json.componentPlaceholder) {
-        const newComponentPlaceholder = {}
-        for (const [name, value] of Object.entries(json.componentPlaceholder)) {
-          const newName = usingComponentsNameMap[name]
-          newComponentPlaceholder[newName] = json.componentPlaceholder[name]
-          delete json.componentPlaceholder[name]
-          if (value in json.usingComponents) {
-            newComponentPlaceholder[newName] = usingComponentsNameMap[value]
-          }
-        }
-        Object.assign(json.componentPlaceholder, newComponentPlaceholder)
+        json.componentPlaceholder = Object.fromEntries(Object.entries(json.componentPlaceholder).map(([name, value]) => {
+          return [getComponentName(name), getComponentName(value)]
+        }))
       }
-      // usingComponents 替换
       if (json.usingComponents) {
-        const newUsingComponents = {}
-        for (const name of Object.keys(json.usingComponents)) {
-          const newName = usingComponentsNameMap[name]
-          newUsingComponents[newName] = json.usingComponents[name]
-          delete json.usingComponents[name]
-        }
-        Object.assign(json.usingComponents, newUsingComponents)
+        json.usingComponents = Object.fromEntries(Object.entries(json.usingComponents).map(([name, component]) => {
+          return [getComponentName(name), component]
+        }))
       }
     }
     callback()
@@ -755,7 +747,7 @@ module.exports = function (content) {
       if (generics) {
         async.eachOf(generics, (generic, name, callback) => {
           if (generic.default) {
-            processComponent(generic.default, context, { relativePath }, (err, entry) => {
+            processComponent(generic.default, context, componentReferenceOptions, (err, entry) => {
               if (err === RESOLVE_IGNORED_ERR) {
                 delete generic.default
                 return callback()

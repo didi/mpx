@@ -17,7 +17,6 @@ module.exports = function (raw) {
   const env = mpx.env
   const defs = mpx.defs
   const i18n = mpx.i18n
-  const optimizeSize = mpx.optimizeSize
   const externalClasses = mpx.externalClasses
   const decodeHTMLText = mpx.decodeHTMLText
   const globalSrcMode = mpx.srcMode
@@ -26,7 +25,9 @@ module.exports = function (raw) {
   const wxsContentMap = mpx.wxsContentMap
   const optimizeRenderRules = mpx.optimizeRenderRules
   const usingComponentsInfo = queryObj.usingComponentsInfo || {}
-  const usingComponentsNameMap = queryObj.usingComponentsNameMap ? JSON.parse(queryObj.usingComponentsNameMap) : {}
+  const usingComponentsNameMap = mpx.optimizeComponentSize && queryObj.usingComponentsNameMap
+    ? JSON.parse(queryObj.usingComponentsNameMap)
+    : undefined
   const componentPlaceholder = queryObj.componentPlaceholder || []
   const hasComment = queryObj.hasComment
   const isNative = queryObj.isNative
@@ -76,7 +77,6 @@ module.exports = function (raw) {
     // 这里需传递rawResourcePath和wxsContentMap保持一致
     filePath: rawResourcePath,
     i18n,
-    optimizeSize,
     checkUsingComponents: matchCondition(resourcePath, mpx.checkUsingComponentsRules),
     globalComponents: Object.keys(mpx.globalComponents),
     forceProxyEvent: matchCondition(resourcePath, mpx.forceProxyEventRules) || runtimeCompile,

@@ -17,11 +17,38 @@ const path = require('path')
 const processWeb = require('./web')
 const processReact = require('./react')
 const genMpxCustomElement = require('./runtime-render/gen-mpx-custom-element')
-const { isProductionLikeMode, CompressName } = require('./utils/optimize-compress')
+const { CompressName } = require('./utils/optimize-compress')
+const hasOwn = require('./utils/has-own')
 
-function hasTag (template, tag) {
-  const re = new RegExp(`<${tag}(\\s|>|/)`, 'i')
-  return re.test(template)
+function createComponentAliases (mpx, usingComponents, componentGenerics, componentPlaceholder) {
+  // Generics and rule-defined placeholders can be referenced without going through the alias map.
+  const fixedNames = new Set(Object.keys(componentGenerics))
+  if (mpx.supportRequireAsync) {
+    for (const { placeholder } of mpx.asyncSubpackageRules) {
+      const name = typeof placeholder === 'string' ? placeholder : placeholder?.name
+      if (name) fixedNames.add(name)
+    }
+  }
+  const occupiedNames = new Set([
+    ...fixedNames,
+    ...Object.keys(mpx.globalComponentsInfo),
+    ...[].concat(mpx.reservedComponentName)
+  ])
+  for (const name of componentPlaceholder) {
+    if (!hasOwn(usingComponents, name)) occupiedNames.add(name)
+  }
+
+  const names = new CompressName()
+  const aliases = Object.create(null)
+  for (const name of Object.keys(usingComponents)) {
+    if (fixedNames.has(name)) continue
+    let alias = names._generateName()
+    while (occupiedNames.has(alias)) {
+      alias = names._generateName()
+    }
+    if (alias !== name) aliases[name] = alias
+  }
+  if (Object.keys(aliases).length) return JSON.stringify(aliases)
 }
 
 module.exports = function (content) {
@@ -53,7 +80,6 @@ module.exports = function (content) {
   const srcMode = localSrcMode || globalSrcMode
   const autoScope = matchCondition(resourcePath, mpx.autoScopeRules)
   const isRuntimeMode = queryObj.isDynamic
-  const compressName = new CompressName()
 
   const emitWarning = (msg) => {
     this.emitWarning(
@@ -75,8 +101,8 @@ module.exports = function (content) {
 
   // 支持资源query传入isPage或isComponent支持页面/组件单独编译
   if (ctorType === 'app' && (queryObj.isComponent || queryObj.isPage)) {
-    const entryName = getEntryName(this) || mpx.getOutputPath(resourcePath, queryObj.isComponent ? 'component' : 'page')
     ctorType = queryObj.isComponent ? 'component' : 'page'
+    const entryName = getEntryName(this) || mpx.getOutputPath(resourcePath, ctorType, { packageRoot })
     this._module.addPresentationalDependency(new RecordResourceMapDependency(resourcePath, ctorType, entryName, packageRoot))
   }
 
@@ -132,23 +158,17 @@ module.exports = function (content) {
         usingComponents
       } = jsonInfo
       const hasScoped = parts.styles.some(({ scoped }) => scoped) || autoScope
-      const templateAttrs = parts.template && parts.template.attrs
+      const template = parts.template
+      const templateAttrs = template && template.attrs
       const hasComment = templateAttrs && templateAttrs.comments
       const isNative = false
 
-      // TODO 全局组件，暂不压缩
-      const usingComponentsNameMap = {}
-      const hasTemplateIsTag = parts.template?.context ? hasTag(parts.template.context, 'template') : false
-      const needOptimizeTemplateTag = mpx.optimizeSize && isProductionLikeMode(this) && !hasTemplateIsTag && ctorType !== 'app'
-      for (const componentName in usingComponents) {
-        if (needOptimizeTemplateTag) {
-          usingComponentsNameMap[componentName] = compressName._occupiedGenerateName([
-            ...Object.keys(mpx.globalComponentsInfo),
-            ...mpx.reservedComponentName
-          ])
-        } else {
-          usingComponentsNameMap[componentName] = componentName
-        }
+      // Only standalone static templates and their JSON share this alias map. Runtime templates
+      // join component metadata by original name before assigning their own hashed tags.
+      let usingComponentsNameMap
+      if (mpx.optimizeComponentSize && ctorType !== 'app' && !isRuntimeMode && usingComponents && template &&
+        !template.src && !template.hasExternalTemplate && (!template.lang || template.lang === 'wxml')) {
+        usingComponentsNameMap = createComponentAliases(mpx, usingComponents, componentGenerics, componentPlaceholder)
       }
 
       // 处理mode为web时输出vue格式文件
@@ -248,7 +268,6 @@ module.exports = function (content) {
 
       // template
       output += '/* template */\n'
-      const template = parts.template
 
       if (template) {
         const extraOptions = {
@@ -260,7 +279,7 @@ module.exports = function (content) {
           isNative,
           ctorType,
           moduleId,
-          usingComponentsNameMap: JSON.stringify(usingComponentsNameMap),
+          usingComponentsNameMap,
           usingComponentsInfo: JSON.stringify(usingComponentsInfo),
           componentPlaceholder
           // 添加babel处理渲染函数中可能包含的...展开运算符
@@ -302,7 +321,7 @@ module.exports = function (content) {
         ...(json.src
           ? { ...queryObj, resourcePath }
           : null),
-        usingComponentsNameMap: JSON.stringify(usingComponentsNameMap)
+        usingComponentsNameMap
       }) + '\n'
 
       // script

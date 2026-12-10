@@ -6,6 +6,7 @@ const toPosix = require('../utils/to-posix')
 const async = require('async')
 const parseRequest = require('../utils/parse-request')
 const hasOwn = require('../utils/has-own')
+const shortestOutputReference = require('../utils/shortest-output-reference')
 const { RetryRuntimeGlobal } = require('../retry-runtime-module')
 
 class DynamicEntryDependency extends NullDependency {
@@ -31,12 +32,14 @@ class DynamicEntryDependency extends NullDependency {
 
   get key () {
     const { request, entryType, outputPath, packageRoot, relativePath, context, range } = this
-    return toPosix([request, entryType, outputPath, packageRoot, relativePath, context, ...range].join('|'))
+    const key = [request, entryType, outputPath, packageRoot, relativePath, context, ...range]
+    if (this.extraOptions.shortestReference) key.push(this.extraOptions.shortestReference.issuerPath)
+    return toPosix(key.join('|'))
   }
 
   addEntry (compilation, callback) {
     const mpx = compilation.__mpx__
-    let { request, entryType, outputPath, relativePath, context, originEntryNode, publicPath, resolver, extraOptions } = this
+    const { request, entryType, outputPath, relativePath, context, originEntryNode, publicPath, resolver, extraOptions } = this
 
     async.waterfall([
       (callback) => {
@@ -51,13 +54,15 @@ class DynamicEntryDependency extends NullDependency {
       (resource, callback) => {
         const { resourcePath } = parseRequest(resource)
 
-        if (!outputPath) {
-          outputPath = mpx.getOutputPath(resourcePath, entryType)
-        }
-
         const { packageName, packageRoot, outputPath: filename, alreadyOutputted } = mpx.getPackageInfo({
           resource,
           outputPath,
+          getDefaultOutputPath: outputPath
+            ? undefined
+            : packageRoot => mpx.getOutputPath(resourcePath, entryType, {
+              packageRoot,
+              isRequireAsync: extraOptions.isRequireAsync
+            }),
           resourceType: entryType,
           warn (e) {
             compilation.warnings.push(e)
@@ -70,6 +75,8 @@ class DynamicEntryDependency extends NullDependency {
         let resultPath = publicPath + filename
         if (relativePath) {
           resultPath = toPosix(path.relative(relativePath, resultPath))
+        } else if (extraOptions.shortestReference && extraOptions.shortestReference.issuerPackage === packageName) {
+          resultPath = shortestOutputReference(extraOptions.shortestReference.issuerPath, filename, resultPath)
         }
 
         // export类型的resultPath需要添加.js后缀
@@ -203,6 +210,7 @@ DynamicEntryDependency.Template = class DynamicEntryDependencyTemplate {
   apply (dep, source, {
     module,
     chunkGraph,
+    runtimeTemplate,
     runtimeRequirements
   }) {
     const { resultPath, key, publicPath, extraOptions } = dep
@@ -216,6 +224,10 @@ DynamicEntryDependency.Template = class DynamicEntryDependencyTemplate {
       if (extraOptions.isRequireAsync) {
         let relativePath = toPosix(path.relative(publicPath + path.dirname(chunkGraph.getModuleChunks(module)[0].name), resultPath))
         if (!relativePath.startsWith('.')) relativePath = './' + relativePath
+        const mpx = runtimeTemplate && runtimeTemplate.compilation.__mpx__
+        if (mpx && mpx.optimizeOutputPaths && !mpx.isPluginMode && !dep.outputPath && relativePath.endsWith('.js')) {
+          relativePath = relativePath.slice(0, -3)
+        }
         replaceContent = JSON.stringify(relativePath)
         if (extraOptions.retryRequireAsync && extraOptions.retryRequireAsync.times > 0) {
           range = extraOptions.requireAsyncRange
