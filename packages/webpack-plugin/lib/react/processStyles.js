@@ -67,7 +67,7 @@ module.exports = function (styles, {
         } else {
           output += `
           let __classMap
-          global._i.injectMethods = {
+          global.currentInject.injectMethods = {
             __getClassMap: function() {
               if(!__classMap) {
                 __classMap = ${shallowStringify(classMap)};
