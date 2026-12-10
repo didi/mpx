@@ -34,7 +34,7 @@ module.exports = function createJSONHelper ({ loaderContext, emitWarning, custom
   const getDynamicEntry = (request, type, outputPath = '', packageRoot = '', relativePath = '', context = '', extraOptions = {}) => {
     if (typeof customGetDynamicEntry === 'function') return customGetDynamicEntry(request, type, outputPath, packageRoot, relativePath, context)
     const key = `mpx_dynamic_entry_${dynamicEntryCount++}`
-    const value = `__mpx_dynamic_entry__( ${JSON.stringify(request)},${JSON.stringify(type)},${JSON.stringify(outputPath)},${JSON.stringify(packageRoot)},${JSON.stringify(relativePath)},${JSON.stringify(context)},'${JSON.stringify(extraOptions)}')`
+    const value = `__mpx_dynamic_entry__( ${JSON.stringify(request)},${JSON.stringify(type)},${JSON.stringify(outputPath)},${JSON.stringify(packageRoot)},${JSON.stringify(relativePath)},${JSON.stringify(context)},${JSON.stringify(JSON.stringify(extraOptions))})`
     dynamicEntryMap.set(key, value)
     return key
   }
@@ -46,7 +46,7 @@ module.exports = function createJSONHelper ({ loaderContext, emitWarning, custom
     })
   }
 
-  const processComponent = (component, context, { tarRoot = '', outputPath = '', relativePath = '', extraOptions = {} }, callback) => {
+  const processComponent = (component, context, { tarRoot = '', outputPath = '', relativePath = '', shortestReference, extraOptions = {} }, callback) => {
     if (!isUrlRequest(component)) return callback(null, component)
     if (resolveMode === 'native') {
       component = urlToRequest(component)
@@ -91,7 +91,7 @@ module.exports = function createJSONHelper ({ loaderContext, emitWarning, custom
           }
           const relative = path.relative(root, resourceName)
           outputPath = path.join('components', name + pathHash(root), relative)
-        } else {
+        } else if (!mpx.optimizeOutputPaths) {
           outputPath = getOutputPath(resourcePath, 'component')
         }
       }
@@ -99,6 +99,7 @@ module.exports = function createJSONHelper ({ loaderContext, emitWarning, custom
         resource = `!!${nativeLoaderPath}!${resource}`
       }
 
+      if (shortestReference) extraOptions.shortestReference = shortestReference
       const entry = getDynamicEntry(resource, 'component', outputPath, tarRoot, relativePath, '', extraOptions)
       callback(null, entry, {
         tarRoot,
@@ -211,12 +212,12 @@ module.exports = function createJSONHelper ({ loaderContext, emitWarning, custom
     return placeholder
   }
 
-  const processPlaceholder = ({ jsonObj, context, name, tarRoot, placeholder, relativePath, resolveResourcePathMap }, callback) => {
+  const processPlaceholder = ({ jsonObj, context, name, tarRoot, placeholder, relativePath, shortestReference, resolveResourcePathMap }, callback) => {
     if (tarRoot) {
       if (placeholder) {
         placeholder = getNormalizePlaceholder(placeholder)
         if (placeholder && placeholder.resource) {
-          processComponent(placeholder.resource, context, { relativePath }, (err, entry, { resourcePath } = {}) => {
+          processComponent(placeholder.resource, context, { relativePath, shortestReference }, (err, entry, { resourcePath } = {}) => {
             if (err) return callback(err)
             placeholder.resourcePath = resourcePath
             callback(null, fillInComponentPlaceholder({ jsonObj, name, placeholder, placeholderEntry: entry, resolveResourcePathMap }))
