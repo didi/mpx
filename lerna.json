@@ -1,12 +1,3 @@
 {
-  "version": "2.11.3",
-  "command": {
-    "version": {
-      "forcePublish": [
-        "@mpxjs/core",
-        "@mpxjs/webpack-plugin",
-        "@mpxjs/babel-plugin-inject-page-events"
-      ]
-    }
-  }
+  "version": "2.11.3"
 }

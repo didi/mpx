@@ -81,8 +81,7 @@ const RuntimeGlobals = require('webpack/lib/RuntimeGlobals')
 const LoadAsyncChunkModule = require('./react/LoadAsyncChunkModule')
 const ExternalModule = require('webpack/lib/ExternalModule')
 const { RetryRuntimeModule, RetryRuntimeGlobal } = require('./dependencies/RetryRuntimeModule')
-const checkVersionCompatibility = require('./utils/check-build-dependency-versions')
-const { checkCompilerVersions, checkPageEventsInjection } = require('./utils/check-compiler-versions')
+const checkVersionCompatibility = require('./utils/check-core-version-match')
 const { startFSStripForCss, registerStripCompilation } = require('./style-compiler/strip-conditional')
 const injectAliCompatStyle = require('./utils/ali-compat-style')
 checkVersionCompatibility()
@@ -751,7 +750,6 @@ class MpxWebpackPlugin {
     })
 
     compiler.hooks.thisCompilation.tap('MpxWebpackPlugin', (compilation, { normalModuleFactory }) => {
-      checkCompilerVersions(compilation, normalModuleFactory)
       registerStripCompilation(compilation)
       compilation.warnings.push(...warnings)
       compilation.errors.push(...errors)
@@ -1456,7 +1454,6 @@ class MpxWebpackPlugin {
       })
 
       const normalModuleFactoryParserCallback = (parser) => {
-        checkPageEventsInjection(parser, moduleGraph)
         parser.hooks.call.for('__mpx_resolve_path__').tap('MpxWebpackPlugin', (expr) => {
           if (expr.arguments[0]) {
             const resource = expr.arguments[0].value
