@@ -14,7 +14,7 @@ const BEHAVIORS_MAP = {
 const unsupported = ['moved', 'relations']
 
 function convertErrorDesc (key) {
-  error(`Options.${key} is not supported in runtime conversion from wx to swan.`, global.currentResource || global.currentModuleId)
+  error(`Options.${key} is not supported in runtime conversion from wx to swan.`, global.currentResource || global._id)
 }
 
 function notSupportTip (options) {

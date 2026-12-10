@@ -20,7 +20,7 @@ const unsupported = [
 ]
 
 function convertErrorDesc (key) {
-  error(`Options.${key} is not supported in runtime conversion from wx to react native.`, global.currentResource || global.currentModuleId)
+  error(`Options.${key} is not supported in runtime conversion from wx to react native.`, global.currentResource || global._id)
 }
 
 export function notSupportTip (options, keys = unsupported) {

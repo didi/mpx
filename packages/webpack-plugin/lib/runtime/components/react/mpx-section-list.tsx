@@ -135,7 +135,7 @@ interface ScrollPositionParams {
 
 const getGeneric = (generichash: string, generickey: string) => {
   if (!generichash || !generickey) return null
-  return global.__mpxGenericsMap?.[generichash]?.[generickey]?.() || null
+  return global._gm?.[generichash]?.[generickey]?.() || null
 }
 
 const getExposurePercentThreshold = (threshold = 0) => {

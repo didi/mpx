@@ -79,7 +79,7 @@ describe('Web implement adaptation', () => {
   })
 
   it('handles onThemeChange through the App creation path', () => {
-    global.currentModuleId = 'implement-app'
+    global._id = 'implement-app'
     const hook = jest.fn()
     createApp({ onThemeChange: hook, onLaunch: hook })
     expect(global.__mpxOptionsMap['implement-app']).not.toHaveProperty('onThemeChange')

@@ -155,7 +155,7 @@ function buildGlobalParams ({
   const { externalClasses } = loaderContext.getMpx()
   let content = ''
   if (ctorType === 'app' || !hasApp) {
-    content += 'global.__mpxGenericsMap = global.__mpxGenericsMap || {}\n'
+    content += 'global._gm = global._gm || {}\n'
     content += `global.__externalClasses = ${JSON.stringify(externalClasses || [])}\n`
   }
   if (ctorType === 'app') {
@@ -169,23 +169,23 @@ global.__style = ${JSON.stringify(jsonConfig.style || 'v1')}
 global.__mpxPageConfig = ${JSON.stringify(jsonConfig.window)}
 global.__appComponentsMap = ${shallowStringify(componentsMap)}
 global.__preloadRule = ${JSON.stringify(jsonConfig.preloadRule)}
-global.currentInject.pagesMap = ${shallowStringify(pagesMap)}
-global.currentInject.firstPage = ${JSON.stringify(firstPage)}\n`
+global._i.pagesMap = ${shallowStringify(pagesMap)}
+global._i.firstPage = ${JSON.stringify(firstPage)}\n`
   } else {
     content += `
 var componentsMap = ${shallowStringify(componentsMap)}
-global.currentInject.componentsMap = componentsMap\n`
+global._i.cm = componentsMap\n`
     if (genericsInfo) {
       content += `
 const genericHash = ${JSON.stringify(genericsInfo.hash)}\n
-global.__mpxGenericsMap[genericHash] = componentsMap\n`
+global._gm[genericHash] = componentsMap\n`
     }
     if (ctorType === 'component') {
-      content += `global.currentInject.componentPath = '/' + ${JSON.stringify(outputPath)}\n`
+      content += `global._i.p = '/' + ${JSON.stringify(outputPath)}\n`
     }
   }
-  content += `global.currentModuleId = ${JSON.stringify(moduleId)}\n`
-  content += `global.currentSrcMode = ${JSON.stringify(srcMode)}\n`
+  content += `global._id = ${JSON.stringify(moduleId)}\n`
+  content += `global._m = ${JSON.stringify(srcMode)}\n`
   if (!isProduction) {
     content += `global.currentResource = ${JSON.stringify(loaderContext.resourcePath)}\n`
   }
