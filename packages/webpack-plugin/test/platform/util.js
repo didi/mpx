@@ -5,10 +5,10 @@ const getRulesRunner = require('../../lib/platform/index')
 const errorFn = jest.fn(console.error)
 const warnFn = jest.fn(console.warn)
 
-function compileTemplate (template, { srcMode = 'wx', mode = 'ali', env = '' } = {}) {
+function compileTemplate (template, { srcMode = 'wx', mode = 'ali', env = '', usingComponentsInfo = {} } = {}) {
   const parsed = compiler.parse(template, {
     usingComponents: [],
-    usingComponentsInfo: {},
+    usingComponentsInfo,
     externalClasses: [],
     srcMode,
     mode,

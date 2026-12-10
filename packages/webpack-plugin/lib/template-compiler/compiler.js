@@ -12,6 +12,7 @@ const transDynamicClassExpr = require('./trans-dynamic-class-expr')
 const dash2hump = require('../utils/hump-dash').dash2hump
 const makeMap = require('../utils/make-map')
 const { isNonPhrasingTag } = require('../utils/dom-tag-config')
+const hasOwn = require('../utils/has-own')
 const setBaseWxml = require('../runtime-render/base-wxml')
 const { parseExp } = require('./parse-exps')
 const shallowStringify = require('../utils/shallow-stringify')
@@ -46,6 +47,7 @@ let IS_REGEX_CAPTURING_BROKEN = false
 
 // Special Elements (can contain anything)
 const isPlainTextElement = makeMap('script,style,textarea', true)
+const isExternalTemplateTag = makeMap('import,include')
 const reCache = {}
 
 // #5992
@@ -539,6 +541,11 @@ function parseComponent (content, options) {
       } else { // custom blocks
         sfc.customBlocks.push(currentBlock)
       }
+    } else if (currentBlock.tag === 'template' && !currentBlock.hasExternalTemplate &&
+      (isExternalTemplateTag(tag) || attrs.some(({ name, value }) =>
+        (name === 'mpxTagName' || name.startsWith('mpxTagName@')) && isExternalTemplateTag(value)
+      ))) {
+      currentBlock.hasExternalTemplate = true
     }
     if (!unary) {
       depth++
@@ -639,8 +646,8 @@ function parse (template, options) {
   componentGenerics = options.componentGenerics || {}
 
   if (typeof options.usingComponentsInfo === 'string') options.usingComponentsInfo = JSON.parse(options.usingComponentsInfo)
-  usingComponents = Object.keys(options.usingComponentsInfo)
-  usingComponentsInfo = options.usingComponentsInfo
+  usingComponentsInfo = options.usingComponentsInfo || {}
+  usingComponents = Object.keys(usingComponentsInfo)
 
   const _warn = content => {
     const currentElementRuleResult = rulesResultMap.get(currentEl) || rulesResultMap.set(currentEl, {
@@ -777,7 +784,7 @@ function parse (template, options) {
           parent: currentParent
         }
         children.push(el)
-        runtimeCompile ? processTextDynamic(el) : processText(el, options, meta)
+        runtimeCompile ? processTextDynamic(el) : processText(el, meta)
       }
     },
     comment: function comment (text) {
@@ -826,6 +833,10 @@ function parse (template, options) {
       }
     })
     arr.length && warn$1(`\n ${filePath} \n 组件 ${arr.join(' | ')} 注册了，但是未被对应的模板引用，建议删除！`)
+  }
+
+  if (options.usingComponentsNameMap) {
+    processOptimizeSize(root, options)
   }
 
   return {
@@ -994,14 +1005,14 @@ function addGenericInfo (meta, genericHash, genericValue) {
   meta.genericsInfo.map[genericValue] = true
 }
 
-function processComponentIs (el, options) {
+function processComponentIs (el) {
   if (el.tag !== 'component') {
     return
   }
 
   const range = getAndRemoveAttr(el, 'range').val
   const isInRange = makeMap(range || '')
-  el.components = (usingComponents).filter(i => {
+  el.components = usingComponents.filter(i => {
     if (!range) return true
     return isInRange(i)
   })
@@ -1890,9 +1901,9 @@ function processRefReact (el, meta) {
   }
 }
 
-function processRef (el, options, meta) {
+function processRef (el, meta) {
   const val = getAndRemoveAttr(el, config[mode].directive.ref).val
-  const type = isComponentNode(el, options) ? 'component' : 'node'
+  const type = isComponentNode(el) ? 'component' : 'node'
   if (val) {
     if (!meta.refs) {
       meta.refs = []
@@ -1962,7 +1973,7 @@ function postProcessWxs (el, meta) {
 
 const spreadREG = /\{\s*\.\.\.\s*([^,{]+?)\s*\}/g
 
-function processAttrs (el, options) {
+function processAttrs (el) {
   el.attrsList.forEach((attr) => {
     const isTemplateData = el.tag === 'template' && attr.name === 'data'
     const needWrap = isTemplateData && mode !== 'swan'
@@ -1981,7 +1992,7 @@ function processAttrs (el, options) {
     const parsed = parseMustacheWithContext(value)
     if (parsed.hasBinding) {
       // 该属性判断用于提供给运行时对于计算属性作为props传递时提出警告
-      const isProps = isComponentNode(el, options) && !(attr.name === 'class' || attr.name === 'style')
+      const isProps = isComponentNode(el) && !(attr.name === 'class' || attr.name === 'style')
       let result = parsed.result
       if (isTemplateData) {
         result = result.replace(spreadREG, '$1')
@@ -2158,7 +2169,7 @@ function postProcessIfReact (el) {
   }
 }
 
-function processText (el, options, meta) {
+function processText (el, meta) {
   if (el.type !== 3 || el.isComment) {
     return
   }
@@ -2168,13 +2179,13 @@ function processText (el, options, meta) {
   }
   el.text = parsed.val
   if (isReact(mode)) {
-    processWrapTextReact(el, options, meta)
+    processWrapTextReact(el, meta)
   }
 }
 
 // RN中裸文字需被Text包裹
 // 为了批量修改Text默认属性，如allowFontScaling，使用mpx-simple-text进行包裹
-function processWrapTextReact (el, options, meta) {
+function processWrapTextReact (el, meta) {
   const parent = el.parent
   const parentTag = parent.tag
   if (parentTag !== 'mpx-text' && parentTag !== 'mpx-simple-text' && parentTag !== 'Text' && parentTag !== 'wxs') {
@@ -2199,7 +2210,7 @@ function processWrapTextReact (el, options, meta) {
     replaceNode(el, wrapper, true)
     addChild(wrapper, el)
     processBuiltInComponents(wrapper, meta)
-    processAttrs(wrapper, options)
+    processAttrs(wrapper)
   }
 }
 
@@ -2302,7 +2313,7 @@ function isRealNode (el) {
 }
 
 function isComponentNode (el) {
-  return usingComponents.indexOf(el.tag) !== -1 || el.tag === 'component' || componentGenerics[el.tag]
+  return usingComponents.includes(el.tag) || el.tag === 'component' || componentGenerics[el.tag]
 }
 
 function getComponentInfo (el) {
@@ -2473,7 +2484,7 @@ function postProcessAliComponentRootView (el, options, meta) {
 
   replaceNode(el, componentWrapView, true)
   addChild(componentWrapView, el)
-  processAttrs(componentWrapView, options)
+  processAttrs(componentWrapView)
   postMoveBaseDirective(componentWrapView, el)
 
   if (runtimeCompile) {
@@ -2524,7 +2535,7 @@ function getVirtualHostRoot (options, meta) {
   return getTempNode()
 }
 
-function processShow (el, options, root) {
+function processShow (el, root) {
   let { val: show, has } = getAndRemoveAttr(el, config[mode].directive.show)
   if (mode === 'swan') show = wrapMustache(show)
   if (has && show === undefined) {
@@ -2760,7 +2771,7 @@ function processElement (el, root, options, meta) {
   }
 
   if (isReact(mode)) {
-    const pass = isReactComponent(el, options)
+    const pass = isReactComponent(el)
     // 收集内建组件
     processBuiltInComponents(el, meta)
     // 预处理代码维度条件编译
@@ -2771,10 +2782,10 @@ function processElement (el, root, options, meta) {
     if (!pass) {
       processEventReact(el, options)
       processComponentGenerics(el, meta)
-      processComponentIs(el, options)
+      processComponentIs(el)
       processSlotReact(el, meta)
     }
-    processAttrs(el, options)
+    processAttrs(el)
     return
   }
 
@@ -2794,7 +2805,7 @@ function processElement (el, root, options, meta) {
   processFor(el)
 
   if (!isNative) {
-    if (!isTemplate) processRef(el, options, meta)
+    if (!isTemplate) processRef(el, meta)
     if (runtimeCompile) {
       processClassDynamic(el)
       processStyleDynamic(el)
@@ -2802,12 +2813,12 @@ function processElement (el, root, options, meta) {
       processClass(el, meta)
       processStyle(el, meta)
     }
-    processShow(el, options, root)
+    processShow(el, root)
     processEvent(el, options)
-    if (!isTemplate) processComponentIs(el, options)
+    if (!isTemplate) processComponentIs(el)
   }
 
-  processAttrs(el, options)
+  processAttrs(el)
 }
 
 function closeElement (el, options, meta) {
@@ -2916,6 +2927,54 @@ function postProcessComponentIs (el, postProcessChild) {
       replaceNode(el, tempNode, true)
     }
   }
+}
+
+function processOptimizeSize (root, options) {
+  const { usingComponentsNameMap } = options
+  function walkNode (root, callback) {
+    if (!root) return
+    callback(root)
+    if (Array.isArray(root.children) && root.children.length) {
+      for (const node of root.children) {
+        if (!node) continue
+        walkNode(node, callback)
+      }
+    }
+  }
+  // 记录所有原生组件（判断依据：usingComponents中不存在, 但是被使用了的组件）
+  const nativeTags = new Set()
+  walkNode(root, (node) => {
+    if (node.tag && !hasOwn(usingComponentsNameMap, node.tag)) {
+      nativeTags.add(node.tag)
+    }
+    if (Array.isArray(node.attrsList)) {
+      node.attrsList.forEach((attr) => {
+        if (genericRE.test(attr.name) && attr.value && !hasOwn(usingComponentsNameMap, attr.value)) {
+          nativeTags.add(attr.value)
+        }
+      })
+    }
+  })
+  // 校验压缩后的组件名是否与原生组件冲突
+  for (const name of Object.values(usingComponentsNameMap)) {
+    if (nativeTags.has(name)) {
+      error$1(`压缩后组件与原生组件 <${name}> 冲突，请在 reservedComponentName 配置中添加白名单`)
+    }
+  }
+  walkNode(root, (node) => {
+    // 只有自定义组件才替换（判断依据：在usingComponents中存在的组件）
+    if (node.tag && hasOwn(usingComponentsNameMap, node.tag)) {
+      node.tag = usingComponentsNameMap[node.tag]
+    }
+    if (Array.isArray(node.attrsList)) {
+      node.attrsList.forEach((attr) => {
+        if (genericRE.test(attr.name) && attr.value && hasOwn(usingComponentsNameMap, attr.value)) {
+          attr.value = usingComponentsNameMap[attr.value]
+          node.attrsMap[attr.name] = attr.value
+        }
+      })
+    }
+  })
 }
 
 function stringifyAttr (val) {

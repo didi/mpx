@@ -25,6 +25,9 @@ module.exports = function (raw) {
   const wxsContentMap = mpx.wxsContentMap
   const optimizeRenderRules = mpx.optimizeRenderRules
   const usingComponentsInfo = queryObj.usingComponentsInfo || {}
+  const usingComponentsNameMap = mpx.optimizeComponentSize && queryObj.usingComponentsNameMap
+    ? JSON.parse(queryObj.usingComponentsNameMap)
+    : undefined
   const componentPlaceholder = queryObj.componentPlaceholder || []
   const hasComment = queryObj.hasComment
   const isNative = queryObj.isNative
@@ -57,6 +60,7 @@ module.exports = function (raw) {
     warn,
     error,
     runtimeCompile,
+    usingComponentsNameMap,
     componentPlaceholder,
     hasComment,
     isNative,

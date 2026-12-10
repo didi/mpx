@@ -44,12 +44,12 @@ function compile (root, mode, { cache = false, onStats } = {}) {
   })
 }
 
-function writeAppConfig (root, { featurePage = './index' } = {}) {
+function writeAppConfig (root, { mainPage = './index', featurePage = './index' } = {}) {
   fs.writeFileSync(path.join(root, 'app.mpx'), `
     <script>App({})</script>
     <script name="json">
       module.exports = {
-        pages: ['./index'],
+        pages: [${JSON.stringify(mainPage)}],
         subPackages: [{ root: 'feature', pages: [${JSON.stringify(featurePage)}] }],
         usingComponents: { 'main-card': './main-card' },
         plugins: { demo: { provider: 'wx1234567890abcdef', version: '1.0.0', export: './plugin-api.js' } }
@@ -107,12 +107,9 @@ describe('wx output paths', () => {
     }
     expect(read('index.js')).toContain('require.async("./feature/e/a")')
     expect(read('feature/e/a.js')).toContain('implicit-async-api')
-    expect(read('index.js')).toContain('require("./bundle")')
-    expect(read('bundle.js')).toContain('module.exports')
-    expect(JSON.parse(read('feature/index.json')).usingComponents).toEqual({
-      'main-card': '/c/a/i',
-      'feature-card': './c/a/i'
-    })
+    expect(read('index.js')).toContain('require("./b")')
+    expect(read('b.js')).toContain('module.exports')
+    expect(Object.values(JSON.parse(read('feature/index.json')).usingComponents)).toEqual(expect.arrayContaining(['./c/a/i', '/c/a/i']))
     expect(JSON.parse(read('app.json')).plugins.demo.export).toBe('plugin-api.js')
     expect(read('plugin-api.js')).toContain('explicit-plugin-api')
 
@@ -163,4 +160,11 @@ describe('wx output paths', () => {
     expect(readWarm(`${componentPath}.wxml`)).toContain('card marker')
     expect(readWarm('c/a/i.wxml')).toContain('card marker')
   }, 30000)
+
+  it('retains the default bundle name if a page claims the shorter name', async () => {
+    writeApp(root, { mainPage: { src: './index', path: 'b' } })
+    const read = await compile(root, 'production')
+    expect(read('b.js')).toContain('require("./bundle")')
+    expect(read('bundle.js')).toContain('module.exports')
+  }, 15000)
 })

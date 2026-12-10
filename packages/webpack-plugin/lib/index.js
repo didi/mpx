@@ -218,6 +218,11 @@ class MpxWebpackPlugin {
     }
     options.optimizeSize = options.optimizeSize || false
     options.dynamicComponentRules = options.dynamicComponentRules || {}// 运行时组件配置
+    // 保留组件名（压缩后组件名不允许出现）
+    if (typeof options.reservedComponentName === 'object') {
+      options.reservedComponentName = options.reservedComponentName[options.mode]
+    }
+    options.reservedComponentName = options.reservedComponentName || []
     this.options = options
     // Hack for buildDependencies
     const rawResolveBuildDependencies = FileSystemInfo.prototype.resolveBuildDependencies
@@ -333,16 +338,16 @@ class MpxWebpackPlugin {
       errors.push('Multiple MpxWebpackPlugin instances exist in webpack compiler, please check webpack plugins config!')
     }
 
-    const optimizeWxSize = this.options.mode === 'wx' && this.options.optimizeSize && isProductionLikeMode(compiler.options)
+    const optimizeComponentSize = this.options.mode === 'wx' && this.options.optimizeSize && isProductionLikeMode(compiler.options)
     let componentPathMap
     compiler.hooks.afterEnvironment.tap('MpxWebpackPlugin', () => {
-      if (optimizeWxSize && typeof this.options.customOutputPath !== 'function') {
+      if (optimizeComponentSize && typeof this.options.customOutputPath !== 'function') {
         componentPathMap = new ComponentPathMap(path.join(compiler.context, '.cache', 'mpx-component-paths-v2'))
       }
       const cache = compiler.options.cache
       if (cache && cache.type === 'filesystem') {
         // Cached entries and assets contain output paths. Keep the original mappings but invalidate the old naming scheme.
-        const pathVersion = componentPathMap ? `v6:${componentPathMap.generation}` : optimizeWxSize ? 'v2:custom' : 'v1:default'
+        const pathVersion = componentPathMap ? `v5:${componentPathMap.generation}` : optimizeComponentSize ? 'v1:custom' : 'v1:default'
         cache.version = `${cache.version}|mpx-component-paths-${pathVersion}`
       }
     })
@@ -433,15 +438,48 @@ class MpxWebpackPlugin {
     const optimization = compiler.options.optimization
     const configuredSplitChunks = optimization.splitChunks || {}
     const configuredCacheGroups = { ...configuredSplitChunks.cacheGroups }
+    const configuredChunkNames = [configuredSplitChunks.name, ...Object.values(configuredCacheGroups).map(group => group && group.name)]
+    const shortenDefaultBundles = optimizeComponentSize && typeof this.options.customOutputPath !== 'function' &&
+      !configuredChunkNames.some(name => typeof name === 'function')
+    const defaultRuntimeNames = new Map()
+    let entryNames
+    let reservedChunkNames
+    const getBundleName = (name) => {
+      if (!shortenDefaultBundles || !entryNames) return name
+      const shortName = name.replace(/bundle$/, 'b')
+      if (entryNames.has(shortName) || reservedChunkNames.has(shortName) || reservedChunkNames.has(name)) return name
+      return shortName
+    }
+
+    if (shortenDefaultBundles) {
+      compiler.hooks.thisCompilation.tap('MpxWebpackPluginBundleName', (compilation) => {
+        defaultRuntimeNames.clear()
+        entryNames = compilation.entries
+        reservedChunkNames = new Set(configuredChunkNames)
+        // Webpack chooses runtime names as entries are added. Wait for dynamic entries before reserving a shorter name.
+        compilation.hooks.finishModules.tap('MpxWebpackPluginBundleName', () => {
+          for (const [entryName, { options }] of entryNames) {
+            if (options.runtime && options.runtime !== defaultRuntimeNames.get(entryName)) reservedChunkNames.add(options.runtime)
+          }
+          for (const [entryName, name] of defaultRuntimeNames) {
+            const { options } = entryNames.get(entryName)
+            if (options.runtime === name) options.runtime = getBundleName(name)
+          }
+        })
+      })
+    }
     if (!isWeb(this.options.mode) && !isReact(this.options.mode)) {
       optimization.runtimeChunk = {
         name: (entrypoint) => {
+          let name = 'bundle'
           for (const packageName in mpx.independentSubpackagesMap) {
             if (hasOwn(mpx.independentSubpackagesMap, packageName) && isChunkInPackage(entrypoint.name, packageName)) {
-              return `${packageName}/bundle`
+              name = `${packageName}/bundle`
+              break
             }
           }
-          return 'bundle'
+          if (shortenDefaultBundles) defaultRuntimeNames.set(entrypoint.name, name)
+          return name
         }
       }
     }
@@ -552,7 +590,7 @@ class MpxWebpackPlugin {
             }
             return !isIndependent
           },
-          name: 'bundle',
+          name: getBundleName('bundle'),
           minChunks: 2,
           chunks: 'all'
         }
@@ -564,7 +602,7 @@ class MpxWebpackPlugin {
               return isChunkInPackage(chunk.name, packageName)
             })
           },
-          name: `${packageName}/bundle`,
+          name: getBundleName(`${packageName}/bundle`),
           minChunks: 2,
           priority: 100,
           chunks: 'all'
@@ -834,7 +872,10 @@ class MpxWebpackPlugin {
           asyncSubpackageRules: this.options.asyncSubpackageRules,
           transSubpackageRules: this.options.transSubpackageRules,
           optimizeRenderRules: this.options.optimizeRenderRules,
+          optimizeSize: this.options.optimizeSize,
+          optimizeComponentSize,
           optimizeOutputPaths: !!componentPathMap,
+          reservedComponentName: this.options.reservedComponentName,
           pathHash: (resourcePath) => {
             if (this.options.pathHashMode === 'relative' && this.options.projectRoot) {
               return hash(path.relative(this.options.projectRoot, resourcePath))
