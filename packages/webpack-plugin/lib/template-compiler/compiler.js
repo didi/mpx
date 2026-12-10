@@ -11,6 +11,7 @@ const addQuery = require('../utils/add-query')
 const transDynamicClassExpr = require('./trans-dynamic-class-expr')
 const dash2hump = require('../utils/hump-dash').dash2hump
 const makeMap = require('../utils/make-map')
+const hasOwn = require('../utils/has-own')
 const { isNonPhrasingTag } = require('../utils/dom-tag-config')
 const setBaseWxml = require('../runtime-render/base-wxml')
 const { parseExp } = require('./parse-exps')
@@ -474,6 +475,8 @@ function parseHTML (html, options) {
   }
 }
 
+const isExternalTemplateTag = makeMap('import,include')
+
 function parseComponent (content, options) {
   mode = options.mode || 'wx'
   env = options.env
@@ -501,6 +504,9 @@ function parseComponent (content, options) {
           cumulated[name] = value || true
           return cumulated
         }, {})
+      }
+      if (options.collectComponentNames && tag === 'template') {
+        currentBlock.componentNames = new Set()
       }
       if (isSpecialTag(tag)) {
         checkAttrs(currentBlock, attrs)
@@ -554,6 +560,19 @@ function parseComponent (content, options) {
         }
       } else { // custom blocks
         sfc.customBlocks.push(currentBlock)
+      }
+    } else if (currentBlock.componentNames) {
+      const { componentNames } = currentBlock
+      componentNames.add(tag)
+      if (isExternalTemplateTag(tag)) currentBlock.hasExternalTemplate = true
+      for (const { name, value } of attrs) {
+        if (!value) continue
+        if (name === 'mpxTagName' || name.startsWith('mpxTagName@')) {
+          componentNames.add(value)
+          if (isExternalTemplateTag(value)) currentBlock.hasExternalTemplate = true
+        } else if (genericRE.test(name)) {
+          componentNames.add(value)
+        }
       }
     }
     if (!unary) {
@@ -624,6 +643,9 @@ function parseComponent (content, options) {
     end: end
   })
 
+  if (sfc.template && sfc.template.componentNames) {
+    sfc.template.componentNames = [...sfc.template.componentNames]
+  }
   return sfc
 }
 
@@ -3326,7 +3348,8 @@ function stringifyAttr (val) {
   }
 }
 
-function serialize (root) {
+function serialize (root, aliases) {
+  const outputName = name => aliases && hasOwn(aliases, name) ? aliases[name] : name
   function walk (node) {
     let result = ''
     if (node) {
@@ -3340,10 +3363,11 @@ function serialize (root) {
 
       if (node.type === 1) {
         if (node.tag !== 'temp-node') {
-          result += '<' + node.tag
+          const tag = outputName(node.tag)
+          result += '<' + tag
           node.attrsList.forEach(function (attr) {
             result += ' ' + attr.name
-            const value = attr.value
+            const value = aliases && genericRE.test(attr.name) ? outputName(attr.value) : attr.value
             if (value != null) {
               result += '=' + stringifyAttr(value)
             }
@@ -3355,7 +3379,7 @@ function serialize (root) {
             node.children.forEach(function (child) {
               result += walk(child)
             })
-            result += '</' + node.tag + '>'
+            result += '</' + tag + '>'
           }
         } else {
           node.children.forEach(function (child) {

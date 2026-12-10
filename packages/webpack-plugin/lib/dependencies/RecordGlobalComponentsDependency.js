@@ -1,5 +1,6 @@
 const NullDependency = require('webpack/lib/dependencies/NullDependency')
 const makeSerializable = require('webpack/lib/util/makeSerializable')
+const { MPX_COMPONENT_ALIAS_GLOBALS } = require('../utils/const')
 
 class RecordGlobalComponentsDependency extends NullDependency {
   constructor (globalComponents, globalComponentsInfo, context) {
@@ -19,6 +20,10 @@ class RecordGlobalComponentsDependency extends NullDependency {
 
     mpx.globalComponents = globalComponents
     mpx.globalComponentsInfo = globalComponentsInfo
+    if (mpx.optimizeComponentSize) {
+      const entries = Object.keys(globalComponentsInfo).sort().map(name => [name, globalComponentsInfo[name]])
+      compilation.valueCacheVersions.set(MPX_COMPONENT_ALIAS_GLOBALS, JSON.stringify(entries))
+    }
     return callback()
   }
 

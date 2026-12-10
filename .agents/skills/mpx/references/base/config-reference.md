@@ -82,6 +82,8 @@ CLI 工程将相同选项写入 `pluginOptions.mpx.plugin`。已有多端构建�
 
 这些配置的支持情况和限制按目标端核对；Web 的样式隔离与单根节点要求见 [Web 样式参考](../web/web-style-reference.md)。
 
+微信生产构建开启 `optimizeSize` 后，独立内联 WXML 和对应 JSON 共用局部组件短名。`reservedComponentName` 可指定短名分配时需跳过的名称，例如 `['a']` 或 `{ wx: ['a'] }`。
+
 ### 分包与异步配置
 
 以下均为编译插件顶层选项，详细规则与用法见 [分包基准](./subpackage-reference.md#异步规则配置)。

@@ -1360,6 +1360,8 @@ module.exports = defineConfig({
 })
 ```
 
+微信生产构建开启后，独立的内联 WXML 与对应 JSON 会共用局部组件短名。内置标签、全局组件、泛型名和固定占位名优先保留。需要给其他名称留出空间时，可用 `reservedComponentName` 传入名称数组，也可配置为 `{ wx: ['a'] }`。
+
 ## MpxWebpackPlugin static methods
 
 `MpxWebpackPlugin` 通过静态方法暴露了以下五个内置 loader，详情如下：

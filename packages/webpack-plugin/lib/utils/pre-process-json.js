@@ -45,6 +45,7 @@ module.exports = function ({
           componentGenerics,
           usingComponentsInfo: Object.assign({}, usingComponentsInfo, mpx.globalComponentsInfo),
           originalUsingComponents,
+          usingComponents,
           jsonContent
         })
       }

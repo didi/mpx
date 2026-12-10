@@ -5,9 +5,9 @@ const SourceMapGenerator = require('source-map').SourceMapGenerator
 const splitRE = /\r?\n/g
 const emptyRE = /^(?:\/\/)?\s*$/
 
-module.exports = (content, { filePath, needMap, mode, env }) => {
+module.exports = (content, { filePath, needMap, mode, env, collectComponentNames }) => {
   // 缓存需要mode隔离，不同mode经过区块条件编译parseComponent得到的内容并不一致
-  const cacheKey = hash(filePath + content + mode + env)
+  const cacheKey = hash(filePath + content + mode + env + (collectComponentNames ? ':componentNames' : ''))
 
   let output = cache.get(cacheKey)
   if (output) return JSON.parse(output)
@@ -15,7 +15,8 @@ module.exports = (content, { filePath, needMap, mode, env }) => {
     mode,
     filePath,
     pad: mode !== 'web' && 'line',
-    env
+    env,
+    collectComponentNames
   })
   if (needMap) {
     // 添加hash避免content被webpack的sourcemap覆盖

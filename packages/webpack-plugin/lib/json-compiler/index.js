@@ -1,5 +1,6 @@
 const async = require('async')
 const JSON5 = require('json5')
+const hasOwn = require('../utils/has-own')
 const path = require('path')
 const parseComponent = require('../parser')
 const config = require('../config')
@@ -718,7 +719,18 @@ module.exports = function (content) {
         processGenerics(json.componentGenerics, this.context, callback)
       }
     ], (err) => {
-      callback(err, processDynamicEntry)
+      if (err) return callback(err)
+      if (queryObj.usingComponentsNameMap) {
+        const aliases = JSON.parse(queryObj.usingComponentsNameMap)
+        const outputName = name => hasOwn(aliases, name) ? aliases[name] : name
+        if (json.usingComponents) {
+          json.usingComponents = Object.fromEntries(Object.entries(json.usingComponents).map(([name, component]) => [outputName(name), component]))
+        }
+        if (json.componentPlaceholder) {
+          json.componentPlaceholder = Object.fromEntries(Object.entries(json.componentPlaceholder).map(([name, placeholder]) => [outputName(name), outputName(placeholder)]))
+        }
+      }
+      callback(null, processDynamicEntry)
     })
   }
 }
