@@ -48,7 +48,7 @@ import { getComponent, getAsyncSuspense } from ${stringifyRequest(loaderContext,
     })
     output += buildGlobalParams({ moduleId, srcMode, loaderContext, isProduction, ctorType, jsonConfig, componentsMap, pagesMap, firstPage, hasApp })
     output += getRequireScript({ ctorType, script, loaderContext })
-    output += `export default global.__mpxOptionsMap[${JSON.stringify(moduleId)}]\n`
+    output += `export default global._om[${JSON.stringify(moduleId)}]\n`
   } else {
     output += `import { getComponent, getAsyncSuspense } from ${stringifyRequest(loaderContext, optionProcessorPath)}\n`
     // 获取组件集合
@@ -65,7 +65,7 @@ import { getComponent, getAsyncSuspense } from ${stringifyRequest(loaderContext,
       output += buildI18n({ loaderContext })
     }
     output += getRequireScript({ ctorType, script, loaderContext })
-    output += `export default global.__mpxOptionsMap[${JSON.stringify(moduleId)}]\n`
+    output += `export default global._om[${JSON.stringify(moduleId)}]\n`
   }
 
   callback(null, {

@@ -154,7 +154,7 @@ function buildGlobalParams ({
   let content = ''
   if (isMain || !hasApp) {
     content += '  global._gm = global._gm || {}\n'
-    content += '  global.__mpxOptionsMap = global.__mpxOptionsMap || {}\n'
+    content += '  global._om = global._om || {}\n'
     content += `  global.__mpxTransRpxFn = ${webConfig.transRpxFn}\n`
   }
   if (isMain) {
@@ -185,7 +185,7 @@ function buildGlobalParams ({
   } else {
     content += `  global._id = ${JSON.stringify(moduleId)}\n`
     content += `  global._m = ${JSON.stringify(srcMode)}\n`
-    content += `  global._i = ${JSON.stringify({ moduleId })}\n`
+    content += `  global._i = ${JSON.stringify({ id: moduleId })}\n`
     if (!isProduction) {
       content += `  global.currentResource = ${JSON.stringify(loaderContext.resourcePath)}\n`
     }

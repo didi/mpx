@@ -54,7 +54,7 @@ describe('RN process template', () => {
       const output = result.output
 
       // Check main render function
-      expect(output).toContain('global._i.render = function')
+      expect(output).toContain('global._i.r = function')
       expect(output).toContain('this.show') // bindThis transformation
 
       // Check local template
@@ -144,7 +144,7 @@ describe('RN process template', () => {
     processTemplate(template, options, (err, result) => {
       expect(err).toBeNull()
       const output = result.output
-      expect(output).toContain('global._i.injectOptions')
+      expect(output).toContain('global._i.o')
       expect(output).toMatch(/"disableMemo"\s*:\s*true/)
       expect(output).not.toContain('srcMode=wx')
       done()
@@ -173,7 +173,7 @@ describe('RN process template', () => {
     processTemplate(template, options, (err, result) => {
       expect(err).toBeNull()
       const output = result.output
-      expect(output).toContain('global._i.render = function')
+      expect(output).toContain('global._i.r = function')
       expect(output).not.toContain('function getTemplate(')
       expect(output).not.toContain('var templates = Object.assign({},')
       done()

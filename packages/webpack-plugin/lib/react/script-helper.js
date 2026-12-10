@@ -163,14 +163,14 @@ function buildGlobalParams ({
 global.getApp = function () {}
 global.getCurrentPages = function () { return [] }
 global.__networkTimeout = ${JSON.stringify(jsonConfig.networkTimeout)}
-global.__mpxOptionsMap = {}
+global._om = {}
 global.__mpxPagesMap = {}
 global.__style = ${JSON.stringify(jsonConfig.style || 'v1')}
 global.__mpxPageConfig = ${JSON.stringify(jsonConfig.window)}
 global.__appComponentsMap = ${shallowStringify(componentsMap)}
 global.__preloadRule = ${JSON.stringify(jsonConfig.preloadRule)}
-global._i.pagesMap = ${shallowStringify(pagesMap)}
-global._i.firstPage = ${JSON.stringify(firstPage)}\n`
+global._i.pm = ${shallowStringify(pagesMap)}
+global._i.fp = ${JSON.stringify(firstPage)}\n`
   } else {
     content += `
 var componentsMap = ${shallowStringify(componentsMap)}

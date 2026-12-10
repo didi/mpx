@@ -261,13 +261,13 @@ function createInstance ({ propsRef, type, rawOptions, currentInject, validProps
     },
     __injectedRender: {
       get () {
-        return currentInject.render || noop
+        return currentInject.r || noop
       },
       enumerable: false
     },
     __getRefsData: {
       get () {
-        return currentInject.getRefsData || noop
+        return currentInject.rd || noop
       },
       enumerable: false
     },

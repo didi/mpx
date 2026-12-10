@@ -252,7 +252,6 @@ module.exports = function (content) {
           // needBabel: true
         }
         if (template.src) extraOptions.resourcePath = resourcePath
-        // 基于global.currentInject来注入模板渲染函数和refs等信息
         output += getRequire('template', template, extraOptions) + '\n'
       }
 

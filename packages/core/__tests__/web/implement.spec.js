@@ -82,18 +82,18 @@ describe('Web implement adaptation', () => {
     global._id = 'implement-app'
     const hook = jest.fn()
     createApp({ onThemeChange: hook, onLaunch: hook })
-    expect(global.__mpxOptionsMap['implement-app']).not.toHaveProperty('onThemeChange')
+    expect(global._om['implement-app']).not.toHaveProperty('onThemeChange')
     expect(error).toHaveBeenCalledWith(expect.stringContaining('Options.onThemeChange'), 'implement-app')
 
     implement('onThemeChange', { modes: ['web'] })
     createApp({ onThemeChange: hook })
-    global.__mpxOptionsMap['implement-app'].onThemeChange({ theme: 'dark' })
+    global._om['implement-app'].onThemeChange({ theme: 'dark' })
     expect(hook).toHaveBeenCalledWith({ theme: 'dark' })
 
     implement('onThemeChange', { modes: ['web'], remove: true })
     createApp({ onThemeChange: hook, onLaunch: hook })
-    expect(global.__mpxOptionsMap['implement-app']).not.toHaveProperty('onThemeChange')
-    expect(global.__mpxOptionsMap['implement-app'].onLaunch).toEqual(expect.any(Function))
+    expect(global._om['implement-app']).not.toHaveProperty('onThemeChange')
+    expect(global._om['implement-app'].onLaunch).toEqual(expect.any(Function))
   })
 
   it('does not register an implementation for another platform', () => {

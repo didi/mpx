@@ -148,8 +148,8 @@ createComponent({
 
 ```javascript
 let renderResult = bindThis(`global._i = {
-    moduleId: ${JSON.stringify(options.moduleId)},
-    render: function () {
+    id: ${JSON.stringify(options.moduleId)},
+    r: function () {
       var __seen = [];
       var renderData = {};
       ${compiler.genNode(ast)}return renderData;
@@ -175,8 +175,8 @@ mpx 文件当中的 template 模块被初步处理成上面的代码后，可以
 
 ```javascript
 /* mpx inject */ global._i = {
-  moduleId: "2271575d",
-  render: function () {
+  id: "2271575d",
+  r: function () {
     var __seen = [];
     var renderData = {};
     (renderData["mpxShow"] = [this.mpxShow, "mpxShow"], this.mpxShow) || (renderData["mpxShow"] = [this.mpxShow, "mpxShow"], this.mpxShow) === undefined ? '' : 'display:none;';
@@ -534,21 +534,21 @@ function transformApiForProxy (context, currentInject) {
   })
   // context 绑定注入的render函数
   if (currentInject) {
-    if (currentInject.render) { // 编译过程中生成的 render 函数
+    if (currentInject.r) { // 编译过程中生成的 render 函数
       Object.defineProperties(context, {
         __injectedRender: {
           get () {
-            return currentInject.render.bind(context)
+            return currentInject.r.bind(context)
           },
           configurable: false
         }
       })
     }
-    if (currentInject.getRefsData) {
+    if (currentInject.rd) {
       Object.defineProperties(context, {
         __getRefsData: {
           get () {
-            return currentInject.getRefsData
+            return currentInject.rd
           },
           configurable: false
         }

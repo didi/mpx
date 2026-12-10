@@ -125,16 +125,16 @@ describe('RN createApp initial params', () => {
     global.__mpxPageSizeCountMap = {}
     global.__mpxSizeCount = 0
     global.__mpxAppDimensionsInfo = { window: { width: 390, height: 844 }, screen: { width: 390, height: 844 } }
-    global.__mpxOptionsMap = {}
+    global._om = {}
     global.__mpxPageConfig = {}
     global.__mpxPageConfigsMap = {}
     Mpx.config.rnConfig = {}
     transferOptions.mockReturnValue({
       rawOptions: { onLaunch },
       currentInject: {
-        moduleId: 'app',
-        firstPage: 'pages/home',
-        pagesMap: {
+        id: 'app',
+        fp: 'pages/home',
+        pm: {
           'pages/home': () => () => null,
           'pages/index': () => () => null
         }
@@ -156,8 +156,8 @@ describe('RN createApp initial params', () => {
       type: 'page',
       rawOptions: { __type__: 'page' },
       currentInject: {
-        componentsMap: {},
-        render () { return React.createElement(Component, this.__props) }
+        cm: {},
+        r () { return React.createElement(Component, this.__props) }
       }
     })
   }
@@ -165,7 +165,7 @@ describe('RN createApp initial params', () => {
   function renderApp (initialRouteName, initialParams) {
     Mpx.config.rnConfig.parseAppProps = () => ({ initialRouteName, initialParams })
     createApp({})
-    act(() => { renderer = create(React.createElement(global.__mpxOptionsMap.app)) })
+    act(() => { renderer = create(React.createElement(global._om.app)) })
     return renderer.root.findByType('NavigationContainer')
   }
 
@@ -173,7 +173,7 @@ describe('RN createApp initial params', () => {
     const hook = jest.fn()
     const create = () => {
       const rawOptions = { onLaunch, [name]: hook }
-      transferOptions.mockReturnValue({ rawOptions, currentInject: { moduleId: 'app' } })
+      transferOptions.mockReturnValue({ rawOptions, currentInject: { id: 'app' } })
       createApp({})
       return rawOptions
     }
@@ -242,13 +242,13 @@ describe('RN createApp initial params', () => {
     act(() => navigationContainer.props.onReady())
     expect(onPageNotFound).toHaveBeenCalledWith({ path: 'pages/missing', query, isEntryPage: true })
     expect(onPageNotFound.mock.contexts[0]).toBe(onLaunch.mock.contexts[0])
-    act(() => renderer.update(React.createElement(global.__mpxOptionsMap.app, { updated: true })))
+    act(() => renderer.update(React.createElement(global._om.app, { updated: true })))
     act(() => navigationContainer.props.onReady())
     global.setAppShow()
     expect(onPageNotFound).toHaveBeenCalledTimes(1)
 
     act(() => renderer.unmount())
-    act(() => { renderer = create(React.createElement(global.__mpxOptionsMap.app)) })
+    act(() => { renderer = create(React.createElement(global._om.app)) })
     act(() => renderer.root.findByType('NavigationContainer').props.onReady())
     expect(onPageNotFound).toHaveBeenCalledTimes(2)
     expect(onLaunch).toHaveBeenCalledTimes(1)
@@ -457,7 +457,7 @@ describe('RN createApp initial params', () => {
       return ready ? React.createElement(Page, props) : React.createElement('Loading')
     }
     AsyncPage.displayName = 'AsyncPage'
-    transferOptions().currentInject.pagesMap['pages/home'] = AsyncPage
+    transferOptions().currentInject.pm['pages/home'] = AsyncPage
     global.__preloadRule = { 'pages/home': { packages: ['pkg'] } }
     const download = jest.fn()
     global.mpxGlobal.__mpx = { config: { rnConfig: { downloadChunkAsync: download } } }
@@ -488,7 +488,7 @@ describe('RN createApp initial params', () => {
     const calls = []
     onLaunch.mockImplementation(() => calls.push('launch'))
     transferOptions().rawOptions.onShow = () => calls.push('show')
-    transferOptions().currentInject.pagesMap['pages/home'] = () => () => {
+    transferOptions().currentInject.pm['pages/home'] = () => () => {
       calls.push('page')
       return null
     }
@@ -498,16 +498,16 @@ describe('RN createApp initial params', () => {
 
   it('lazily wraps a page once and preserves it across container renders', () => {
     const loadPage = jest.fn(() => () => null)
-    transferOptions().currentInject.pagesMap['pages/home'] = loadPage
+    transferOptions().currentInject.pm['pages/home'] = loadPage
     createApp({})
     expect(loadPage).not.toHaveBeenCalled()
-    act(() => { renderer = create(React.createElement(global.__mpxOptionsMap.app)) })
+    act(() => { renderer = create(React.createElement(global._om.app)) })
     const instance = { route: 'pages/home' }
     const page = [instance, global.__mpxPagesMap['pages/home'][1]]
     const pageId = page[1].pageId
     // 实体页面沿用 getDefaultOptions 中已有的登记方式。
     global.__mpxPagesMap['pages/home'] = page
-    act(() => renderer.update(React.createElement(global.__mpxOptionsMap.app, { updated: true })))
+    act(() => renderer.update(React.createElement(global._om.app, { updated: true })))
     expect(global.__mpxPagesMap['pages/home']).toBe(page)
     expect(page[1].pageId).toBe(pageId)
     expect(loadPage).toHaveBeenCalledTimes(1)
@@ -531,7 +531,7 @@ describe('RN createApp initial params', () => {
       return ready ? React.createElement(pageInit) : React.createElement('Loading')
     }
     AsyncPage.displayName = 'AsyncPage'
-    transferOptions().currentInject.pagesMap['pages/home'] = AsyncPage
+    transferOptions().currentInject.pm['pages/home'] = AsyncPage
     global.__mpxPageConfig.navigationStyle = 'custom'
     const onShow = jest.fn(() => calls.push('show'))
     transferOptions().rawOptions.onShow = onShow
@@ -558,7 +558,7 @@ describe('RN createApp initial params', () => {
     expect(global.getCurrentPages()).toEqual([])
     act(() => {
       container.props.onReady()
-      renderer.update(React.createElement(global.__mpxOptionsMap.app, { updated: true }))
+      renderer.update(React.createElement(global._om.app, { updated: true }))
     })
     expect(listener).toHaveBeenCalledWith({ path: 'pages/missing', query: { from: 'entry' }, isEntryPage: true })
     expect(success).toHaveBeenCalledTimes(1)
@@ -580,7 +580,7 @@ describe('RN createApp initial params', () => {
 
     act(() => renderer.unmount())
     Mpx.config.rnConfig.parseAppProps = () => ({ initialRouteName: 'pages/index', initialParams: { hot: true } })
-    act(() => { renderer = create(React.createElement(global.__mpxOptionsMap.app)) })
+    act(() => { renderer = create(React.createElement(global._om.app)) })
     expect(global.__mpxPagesMap).not.toHaveProperty('pages/home')
     expect(global.__mpxPagesMap['pages/index'][1]).not.toBe(navigation)
     expect(onLaunch).toHaveBeenCalledTimes(1)

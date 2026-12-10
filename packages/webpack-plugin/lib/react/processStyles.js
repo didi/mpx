@@ -124,7 +124,7 @@ module.exports = function (styles, {
         } else {
           output += `
           var __classMap
-          global._i.injectMethods = {
+          global._i.m = {
             __getClassStyle: function(className) {
               if(!__classMap) {
                 __classMap = {${classMapCode}};
