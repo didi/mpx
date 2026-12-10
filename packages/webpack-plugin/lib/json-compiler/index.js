@@ -83,6 +83,10 @@ module.exports = function (content) {
   }
 
   const relativePath = useRelativePath ? publicPath + path.dirname(currentName) : ''
+  const shortestReference = mpx.optimizeOutputPaths && !useRelativePath && !runtimeCompile && !queryObj.mpxCustomElement && currentName && publicPath === '/'
+    ? { issuerPath: currentName, issuerPackage: packageName }
+    : undefined
+  const componentReferenceOptions = { relativePath, shortestReference }
 
   const copydir = (dir, context, callback) => {
     fs.readdir(dir, (err, files) => {
@@ -204,7 +208,7 @@ module.exports = function (content) {
       const asyncComponents = []
       const resolveResourcePathMap = new Map()
       async.eachOf(components, (component, name, callback) => {
-        processComponent(component, context, { relativePath }, (err, entry, { tarRoot, placeholder, resourcePath, queryObj = {} } = {}) => {
+        processComponent(component, context, componentReferenceOptions, (err, entry, { tarRoot, placeholder, resourcePath, queryObj = {} } = {}) => {
           if (err === RESOLVE_IGNORED_ERR) {
             delete components[name]
             return callback()
@@ -223,7 +227,7 @@ module.exports = function (content) {
             }
           }
           resolveResourcePathMap.set(name, resourcePath)
-          if (tarRoot) asyncComponents.push({ name, tarRoot, placeholder, relativePath })
+          if (tarRoot) asyncComponents.push({ name, tarRoot, placeholder })
           callback()
         })
       }, (err) => {
@@ -240,8 +244,8 @@ module.exports = function (content) {
           Object.assign(components, mpx.getPackageInjectedComponentsMap(packageName))
         }
         // 使用async处理所有asyncComponents完成后调用callback
-        async.each(asyncComponents, ({ name, tarRoot, placeholder, relativePath }, callback) => {
-          processPlaceholder({ jsonObj: json, context, name, tarRoot, placeholder, relativePath, resolveResourcePathMap }, callback)
+        async.each(asyncComponents, ({ name, tarRoot, placeholder }, callback) => {
+          processPlaceholder({ jsonObj: json, context, name, tarRoot, placeholder, relativePath, shortestReference, resolveResourcePathMap }, callback)
         }, callback)
       })
     } else {
@@ -693,7 +697,7 @@ module.exports = function (content) {
       if (generics) {
         async.eachOf(generics, (generic, name, callback) => {
           if (generic.default) {
-            processComponent(generic.default, context, { relativePath }, (err, entry) => {
+            processComponent(generic.default, context, componentReferenceOptions, (err, entry) => {
               if (err === RESOLVE_IGNORED_ERR) {
                 delete generic.default
                 return callback()

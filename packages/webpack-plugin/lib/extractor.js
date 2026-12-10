@@ -3,6 +3,7 @@ const loaderUtils = require('loader-utils')
 const parseRequest = require('./utils/parse-request')
 const toPosix = require('./utils/to-posix')
 const fixRelative = require('./utils/fix-relative')
+const shortestOutputReference = require('./utils/shortest-output-reference')
 const addQuery = require('./utils/add-query')
 const normalize = require('./utils/normalize')
 const { MPX_DISABLE_EXTRACTOR_CACHE, DEFAULT_RESULT_SOURCE } = require('./utils/const')
@@ -84,6 +85,10 @@ module.exports.pitch = async function (remainingRequest) {
   }
 
   if (isStatic) {
+    const optimizeReference = issuerResource && mpx.optimizeOutputPaths && !mpx.isPluginMode &&
+      this._compilation.outputOptions.publicPath === '/' &&
+      (parseRequest(issuerResource).queryObj.packageRoot || '') === (queryObj.packageRoot || '')
+
     switch (type) {
       // styles为static就两种情况，一种是.mpx中使用src引用样式，第二种为css-loader中处理@import
       // 为了支持持久化缓存，.mpx中使用src引用样式对issueFile asset产生的副作用迁移到ExtractDependency中处理
@@ -92,6 +97,7 @@ module.exports.pitch = async function (remainingRequest) {
           const issuerFile = mpx.getExtractedFile(issuerResource)
           let relativePath = toPosix(path.relative(path.dirname(issuerFile), file))
           relativePath = fixRelative(relativePath, mode)
+          if (optimizeReference) relativePath = shortestOutputReference(issuerFile, file, relativePath, { bare: true })
           if (fromImport) {
             resultSource += `module.exports = ${JSON.stringify(relativePath)};\n`
           } else {
@@ -107,6 +113,12 @@ module.exports.pitch = async function (remainingRequest) {
         }
         break
       case 'template':
+        if (optimizeReference) {
+          const issuerFile = mpx.getExtractedFile(issuerResource)
+          const reference = shortestOutputReference(issuerFile, file, '/' + file, { bare: true })
+          resultSource += `module.exports = ${JSON.stringify(reference)};\n`
+          break
+        }
         resultSource += `module.exports = __webpack_public_path__ + ${JSON.stringify(file)};\n`
         break
       case 'json':
