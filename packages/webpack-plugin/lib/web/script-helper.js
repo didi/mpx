@@ -153,8 +153,8 @@ function buildGlobalParams ({
 }) {
   let content = ''
   if (isMain || !hasApp) {
-    content += '  global.__mpxGenericsMap = global.__mpxGenericsMap || {}\n'
-    content += '  global.__mpxOptionsMap = global.__mpxOptionsMap || {}\n'
+    content += '  global._gm = global._gm || {}\n'
+    content += '  global._om = global._om || {}\n'
     content += `  global.__mpxTransRpxFn = ${webConfig.transRpxFn}\n`
   }
   if (isMain) {
@@ -183,9 +183,9 @@ function buildGlobalParams ({
       content += globalTabBar
     }
   } else {
-    content += `  global.currentModuleId = ${JSON.stringify(moduleId)}\n`
-    content += `  global.currentSrcMode = ${JSON.stringify(srcMode)}\n`
-    content += `  global.currentInject = ${JSON.stringify({ moduleId })}\n`
+    content += `  global._id = ${JSON.stringify(moduleId)}\n`
+    content += `  global._m = ${JSON.stringify(srcMode)}\n`
+    content += `  global._i = ${JSON.stringify({ id: moduleId })}\n`
     if (!isProduction) {
       content += `  global.currentResource = ${JSON.stringify(loaderContext.resourcePath)}\n`
     }

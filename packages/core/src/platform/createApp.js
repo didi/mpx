@@ -106,11 +106,11 @@ export default function createApp (options, config = {}) {
       }
       return appData
     }
-    global.__mpxOptionsMap = global.__mpxOptionsMap || {}
-    global.__mpxOptionsMap[currentInject.moduleId] = defaultOptions
+    global._om = global._om || {}
+    global._om[currentInject.id] = defaultOptions
   } else {
     defaultOptions.onAppInit && defaultOptions.onAppInit()
-    const ctor = config.customCtor || global.currentCtor || App
+    const ctor = config.customCtor || global._c || App
     ctor(defaultOptions)
   }
 }
