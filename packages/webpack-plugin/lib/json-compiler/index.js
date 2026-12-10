@@ -16,7 +16,6 @@ const { MPX_DISABLE_EXTRACTOR_CACHE, RESOLVE_IGNORED_ERR, JSON_JS_EXT } = requir
 const resolve = require('../utils/resolve')
 const resolveTabBarPath = require('../utils/resolve-tab-bar-path')
 const normalize = require('../utils/normalize')
-const hasOwn = require('../utils/has-own')
 const mpxViewPath = normalize.lib('runtime/components/ali/mpx-view.mpx')
 const mpxTextPath = normalize.lib('runtime/components/ali/mpx-text.mpx')
 const resolveMpxCustomElementPath = require('../utils/resolve-mpx-custom-element-path')
@@ -289,24 +288,6 @@ module.exports = function (content) {
     } else {
       callback()
     }
-  }
-
-  const processOptimizeSize = (json, callback) => {
-    if (mpx.optimizeComponentSize && queryObj.usingComponentsNameMap) {
-      const usingComponentsNameMap = JSON.parse(queryObj.usingComponentsNameMap)
-      const getComponentName = name => hasOwn(usingComponentsNameMap, name) ? usingComponentsNameMap[name] : name
-      if (json.componentPlaceholder) {
-        json.componentPlaceholder = Object.fromEntries(Object.entries(json.componentPlaceholder).map(([name, value]) => {
-          return [getComponentName(name), getComponentName(value)]
-        }))
-      }
-      if (json.usingComponents) {
-        json.usingComponents = Object.fromEntries(Object.entries(json.usingComponents).map(([name, component]) => {
-          return [getComponentName(name), component]
-        }))
-      }
-    }
-    callback()
   }
 
   if (isApp) {
@@ -681,9 +662,6 @@ module.exports = function (content) {
 
     async.parallel([
       (callback) => {
-        processOptimizeSize(json, callback)
-      },
-      (callback) => {
         // 添加首页标识
         if (json.pages && json.pages[0]) {
           if (typeof json.pages[0] !== 'string') {
@@ -765,9 +743,6 @@ module.exports = function (content) {
       }
     }
     async.parallel([
-      (callback) => {
-        processOptimizeSize(json, callback)
-      },
       (callback) => {
         processComponents(json.usingComponents, this.context, callback)
       },
