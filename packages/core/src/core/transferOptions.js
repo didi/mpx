@@ -4,16 +4,21 @@ import { getConvertMode } from '../convertor/getConvertMode'
 import { warn, findItem } from '@mpxjs/utils'
 
 export default function transferOptions (options, type, needConvert = true) {
+  const moduleId = global._id
+  if (moduleId === undefined && global.currentModuleId !== undefined) {
+    throw new Error('[Mpx runtime error] Legacy compiler output detected. Align the versions of @mpxjs/webpack-plugin and @mpxjs/core and rebuild.')
+  }
+
   let currentInject
-  if (global._i && global._i.id === global._id) {
+  if (global._i && global._i.id === moduleId) {
     currentInject = global._i
   } else {
     currentInject = {
-      id: global._id
+      id: moduleId
     }
   }
   // 文件编译路径
-  options.mpxFileResource = global.currentResource || global._id
+  options.mpxFileResource = global.currentResource || moduleId
   // 注入全局写入的mixins，原生模式下不进行注入
   if (!options.__nativeRender__) {
     options = mergeInjectedMixins(options, type)
