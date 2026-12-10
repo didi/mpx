@@ -72,7 +72,7 @@ const async = require('async')
 const { parseQuery } = require('loader-utils')
 const stringifyLoadersAndResource = require('./utils/stringify-loaders-resource')
 const emitFile = require('./utils/emit-file')
-const { MPX_PROCESSED_FLAG, MPX_DISABLE_EXTRACTOR_CACHE, MPX_APP_MODULE_ID } = require('./utils/const')
+const { MPX_PROCESSED_FLAG, MPX_DISABLE_EXTRACTOR_CACHE, MPX_APP_MODULE_ID, MPX_COMPONENT_ALIAS_GLOBALS } = require('./utils/const')
 const isEmptyObject = require('./utils/is-empty-object')
 const DynamicPlugin = require('./resolver/DynamicPlugin')
 const { isReact, isWeb } = require('./utils/env')
@@ -84,11 +84,8 @@ const { RetryRuntimeModule, RetryRuntimeGlobal } = require('./dependencies/Retry
 const checkVersionCompatibility = require('./utils/check-core-version-match')
 const { startFSStripForCss, registerStripCompilation } = require('./style-compiler/strip-conditional')
 const injectAliCompatStyle = require('./utils/ali-compat-style')
+const { isProductionLikeMode } = require('./utils/optimize-compress')
 checkVersionCompatibility()
-
-const isProductionLikeMode = options => {
-  return options.mode === 'production' || !options.mode
-}
 
 /**
  * @param {import('webpack').NormalModule} module
@@ -236,6 +233,10 @@ class MpxWebpackPlugin {
       }
     }
     options.optimizeSize = options.optimizeSize || false
+    const reservedNames = options.reservedComponentName
+    options.reservedComponentName = reservedNames && typeof reservedNames === 'object' && !Array.isArray(reservedNames)
+      ? reservedNames[options.mode]
+      : reservedNames
     options.dynamicComponentRules = options.dynamicComponentRules || {}// 运行时组件配置
     this.options = options
     // Hack for buildDependencies
@@ -352,6 +353,18 @@ class MpxWebpackPlugin {
       compiler.__mpx__ = true
     } else {
       errors.push('Multiple MpxWebpackPlugin instances exist in webpack compiler, please check webpack plugins config!')
+    }
+
+    const optimizeComponentSize = this.options.mode === 'wx' && this.options.optimizeSize && isProductionLikeMode(compiler.options)
+
+    if (this.options.mode === 'wx') {
+      compiler.hooks.afterEnvironment.tap('MpxWebpackPluginComponentTags', () => {
+        const { cache } = compiler.options
+        if (cache && cache.type === 'filesystem') {
+          const settings = optimizeComponentSize ? JSON.stringify(this.options.reservedComponentName || []) : 'disabled'
+          cache.version = `${cache.version}|mpx-component-tags-v1:${settings}`
+        }
+      })
     }
 
     // 将entry export标记为used且不可mangle，避免require.async生成的js chunk在生产环境下报错
@@ -658,6 +671,7 @@ class MpxWebpackPlugin {
       name: 'MpxWebpackPlugin',
       stage: 100
     }, (compilation, { normalModuleFactory }) => {
+      if (optimizeComponentSize) compilation.valueCacheVersions.set(MPX_COMPONENT_ALIAS_GLOBALS, '[]')
       NormalModule.getCompilationHooks(compilation).loader.tap('MpxWebpackPlugin', (loaderContext) => {
         // 设置loaderContext的minimize
         if (isProductionLikeMode(compiler.options)) {
@@ -800,6 +814,8 @@ class MpxWebpackPlugin {
           externalRequestsMap: new Map(),
           globalComponents: {},
           globalComponentsInfo: {},
+          optimizeComponentSize,
+          reservedComponentName: this.options.reservedComponentName,
           // todo es6 map读写性能高于object，之后会逐步替换
           wxsAssetsCache: new Map(),
           addEntryPromiseMap: new Map(),
