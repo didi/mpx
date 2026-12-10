@@ -1,0 +1,21 @@
+packages/webpack-plugin/test/platform/wx/chunk-names.spec.js
+  s_c4a2aacd03e435::t_9fbd75d65d6b4b 21,29,45,48-53,57-58,60-61,63,65-66,68,70,73,75-76
+packages/webpack-plugin/test/platform/wx/output-paths.spec.js
+  s_c4a2aacd03e435::t_b2a4246a20c1d0 47,52,110-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612100003.100",
+  "base_commit_sha": "516c2320b2d13a8e443d68847efda8deb93a2f50",
+  "prompts": {},
+  "sessions": {
+    "s_c4a2aacd03e435": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25f2d-aa0f-7b82-a91f-7f7536b26b1f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "mackwang <mackwang@didiglobal.com>"
+    }
+  }
+}
