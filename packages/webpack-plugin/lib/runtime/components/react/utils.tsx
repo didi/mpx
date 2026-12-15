@@ -1496,39 +1496,32 @@ export function resolveTextLineHeightPercentStyle<T extends TextStyle | undefine
   return textStyle
 }
 
-export function resolveFontFamilyFallback<T extends TextStyle | undefined> (
-  textStyle: T
-): T {
-  if (!textStyle || typeof textStyle.fontFamily !== 'string') return textStyle
+export function resolveFontFamilyFallback (textStyle?: Record<string, any>) {
   const fallbackMap = global.__mpx?.config?.rnConfig?.fontFamilyFallback
-  if (!fallbackMap || !hasOwn(fallbackMap, textStyle.fontFamily)) return textStyle
-  const fallback = fallbackMap[textStyle.fontFamily]
-  if (!isObject(fallback) || Array.isArray(fallback)) return textStyle
+  if (!fallbackMap || typeof textStyle?.fontFamily !== 'string') return
 
-  const targetStyle = textStyle as Record<string, any>
-  const fallbackStyle = fallback as Record<string, any>
-  Object.keys(fallbackStyle).forEach((key) => {
-    const val = fallbackStyle[key]
+  if (!hasOwn(fallbackMap, textStyle.fontFamily)) {
+    // 精简组件跳过了 useTransformStyle，原值未命中时按需规范化行内字体名。
+    if (!/["',]/.test(textStyle.fontFamily)) return
+    transformFontFamily(textStyle)
+    if (!hasOwn(fallbackMap, textStyle.fontFamily)) return
+  }
+  const fallback = fallbackMap[textStyle.fontFamily]
+  if (!isObject(fallback) || Array.isArray(fallback)) return
+
+  Object.keys(fallback).forEach((key) => {
+    const val = (fallback as Record<string, any>)[key]
     if (key === 'fontFamily') {
-      if (typeof val === 'string') {
-        if (val) {
-          targetStyle.fontFamily = val
-        } else {
-          delete targetStyle.fontFamily
-        }
-      }
-    } else if (val !== undefined && targetStyle[key] == null) {
-      if (key === 'fontWeight' && isNumber(val)) {
-        targetStyle[key] = '' + val
-      } else if (isObject(val)) {
-        targetStyle[key] = Array.isArray(val) ? val.slice() : extendObject({}, val)
+      if (typeof val !== 'string') return
+      if (val) {
+        textStyle.fontFamily = val
       } else {
-        targetStyle[key] = val
+        delete textStyle.fontFamily
       }
+    } else if (val !== undefined && textStyle[key] == null) {
+      textStyle[key] = key === 'fontWeight' && isNumber(val) ? '' + val : val
     }
   })
-
-  return textStyle
 }
 
 /**

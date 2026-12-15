@@ -459,9 +459,11 @@ export interface RnConfig {
   /**
    * RN text 组件（含容器内自动包裹的裸文本）字体兜底样式映射表，用于解决部分字体（如 iOS 字体 PostScript 名）在 Android / 鸿蒙等端不生效或字体名不一致的问题。
    *
-   * 键为 `fontFamily` 名称，值为标准 RN `TextStyle` 对象：
-   * - 显式声明 `fontFamily` 键时：非空字符串替换原 `fontFamily`；传空字符串 `''` 则移除原 `fontFamily`（恢复系统默认字体或外层 `<text>` 的原生继承）；未声明该键或传入 `undefined` / 非字符串值时保留原值。
-   * - 其余属性仅作用于当前节点渲染（数值型 `fontWeight` 会自动转为字符串），仅在节点未显式声明该属性时生效（用户显式设置优先），不参与向子节点的样式透传与百分比字号基准。
+   * 键为字体名，值为标准 RN `TextStyle` 对象。
+   * - 非空字符串 `fontFamily` 替换原字体名，空字符串 `''` 删除该属性。未提供或传入 `undefined` 等非字符串值时保留原值。
+   * - 其余同名样式属性以用户显式设置（含继承）为准，数值型兜底 `fontWeight` 自动转为字符串。
+   * - Mpx 不向子节点透传兜底样式，兜底字号也不作为子节点百分比字号的计算基准。
+   * - 嵌套 `<text>` 仍可能受 RN 原生继承影响。删除字体名后可能继承外层字体或使用系统默认字体。如需恢复常规字重，请为对应字体配置 `fontWeight: 'normal'`。
    */
   fontFamilyFallback?: Record<string, Partial<TextStyle>>
 

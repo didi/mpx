@@ -557,11 +557,13 @@ Record<string, Partial<TextStyle>>
 
 用于为 RN `text` 组件（`text` 及容器内自动包裹的裸文本）配置按 `fontFamily` 命中的全局兜底样式，解决部分字体（如 iOS 字体 PostScript 名）在 Android / HarmonyOS 等端不生效或跨端字体名不一致的问题。
 
-当节点最终合并后的 `fontFamily` 命中配置表中的键时，按以下规则合并：
+Mpx 优先按节点最终合并后的 `fontFamily` 匹配配置。精简组件的行内字体名如果包含引号或逗号且未直接命中，Mpx 会去除引号并取第一个字体名重新匹配。
 
-- 显式包含 `fontFamily` 键时：非空字符串替换原 `fontFamily`；传空字符串 `''` 则移除原 `fontFamily`（恢复系统默认字体或外层 `<text>` 的原生继承；若嵌套 `<text>` 场景需强制重置，请显式指定目标端系统字体名）；未声明该键或传入 `undefined` / 非字符串值时保留原 `fontFamily`。
-- 其余标准 RN `TextStyle` 属性（如 `fontWeight`、`fontStyle`、`includeFontPadding` 等）：仅在节点未显式声明该属性（含未继承）时作为兜底写入，用户显式声明的值始终优先；数值型 `fontWeight` 会自动转为字符串。
-- 兜底样式仅作用于当前节点渲染，不参与向子节点的样式透传和百分比字号计算基准。
+- 命中后，配置中的非空字符串 `fontFamily` 会替换原字体名，空字符串 `''` 会移除该属性。未声明该键或传入 `undefined` 等非字符串值时保留原字体名。
+- 对于其余 RN `TextStyle` 属性（如 `fontWeight`、`fontStyle`、`includeFontPadding`），用户显式声明的同名样式属性（含从祖先继承的值）优先。数值型兜底 `fontWeight` 会自动转为字符串。
+- 兜底样式仅用于当前节点渲染，Mpx 不会将其透传给子节点，也不会将兜底字号作为子节点计算百分比字号的基准。
+
+> 嵌套 `<text>` 仍可能受 RN 原生文本继承影响。移除 `fontFamily` 后，文本可能使用系统默认字体或继承外层字体。如需强制使用系统字体，请显式指定目标端系统字体名。如需明确恢复常规字重，请为对应字体配置 `fontWeight: 'normal'`。
 
 ```js
 import mpx from '@mpxjs/core'
