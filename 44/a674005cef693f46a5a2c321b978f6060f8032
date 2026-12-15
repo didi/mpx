@@ -1,0 +1,53 @@
+.agents/skills/mpx2rn/references/rn-style-practice.md
+  s_0ebf7789abbca2::t_6f9c8488314875 436
+.agents/skills/mpx2rn/references/rn-style-reference.md
+  s_0ebf7789abbca2::t_41021eac111bb5 433,435,441,635
+packages/webpack-plugin/lib/runtime/components/react/animationHooks/useTransitionHooks.ts
+  s_7ce47aa5b34bf0::t_1796fbe69deeec 229
+docs-vitepress/guide/rn/style.md
+  s_0ebf7789abbca2::t_f49b25bcb69136 1624,1626,1648,1650,1652-1654,1657-1666,1668-1671,1674-1675,1693,1695
+.agents/skills/mpx/references/rn/rn-template-reference.md
+  s_0ebf7789abbca2::t_61ee1609f7013b 141,158,160,163
+.agents/skills/mpx/references/rn/rn-style-reference.md
+  s_0ebf7789abbca2::t_a5b721d0eedb77 341,479,481,485,492-494,665-668
+.agents/skills/mpx/references/rn/rn-style-practice.md
+  s_0ebf7789abbca2::t_7fa42b7dd3d9cc 290
+packages/webpack-plugin/lib/runtime/components/react/animationHooks/index.ts
+  s_169e044b49f2d6::t_4a35dcdcea7946 40
+docs-vitepress/guide/rn/component.md
+  s_0ebf7789abbca2::t_337ccffa6a4ceb 72,77,90
+.agents/skills/mpx2rn/references/rn-template-reference.md
+  s_0ebf7789abbca2::t_00d80ffc2e9b3c 711,727-728
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612142132.135",
+  "base_commit_sha": "44a674005cef693f46a5a2c321b978f6060f8032",
+  "prompts": {},
+  "sessions": {
+    "s_0ebf7789abbca2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a279b7-e4c9-7e42-9386-6504179df0df",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "huajingwen <huajingwen@didiglobal.com>"
+    },
+    "s_169e044b49f2d6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27962-9bfd-74b3-bb24-de02aaf8fced",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "huajingwen <huajingwen@didiglobal.com>"
+    },
+    "s_7ce47aa5b34bf0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278f2-7fcd-7a83-9689-07afce3ee2e6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "huajingwen <huajingwen@didiglobal.com>"
+    }
+  }
+}
