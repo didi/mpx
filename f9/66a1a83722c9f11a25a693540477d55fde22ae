@@ -1,0 +1,21 @@
+.agents/skills/mpx/references/rn/rn-template-reference.md
+  s_169e044b49f2d6::t_ce66adcaecc9ea 137-142
+.agents/skills/mpx2rn/references/rn-style-practice.md
+  s_169e044b49f2d6::t_10b598f3d25089 436
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612142132.135",
+  "base_commit_sha": "f966a1a83722c9f11a25a693540477d55fde22ae",
+  "prompts": {},
+  "sessions": {
+    "s_169e044b49f2d6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27962-9bfd-74b3-bb24-de02aaf8fced",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "huajingwen <huajingwen@didiglobal.com>"
+    }
+  }
+}
