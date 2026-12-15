@@ -32,5 +32,7 @@ jobs:
       run: npm ci
     - name: Build
       run: npm run build:tsc
+    - name: Check for unpublished prereleases
+      run: node .github/scripts/npm-publish.cjs check-stable
     - name: Publish
       run: npm run lerna:publish
