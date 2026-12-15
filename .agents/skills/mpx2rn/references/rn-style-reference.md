@@ -430,14 +430,15 @@ Mpx 在 RN 平台支持以下动画方式：
 
 - 仅 `view` 组件支持动画相关属性。
 
-**自动检测与 enable-animation：** 框架会在首次渲染时根据样式和属性中的动画定义确定动画类型（如检测到 `transition` 样式或 `animation` 属性），动画类型在组件生命周期内必须保持稳定。也可通过 `enable-animation="api"` / `enable-animation="transition"` 显式指定使用 Animation API / CSS Transition；布尔值 `true` 等价于 `api`，不能用于预声明 CSS Transition。如果首次渲染时只有 `transition-property`，时长等参数后续才通过 `wx:style` 动态设置，需保证 `transition-property` 从首次渲染起保持稳定。
+动画类型在首次渲染时确定，同一实例不能在 API 和 CSS transition 之间切换。自动检测时，只要声明了 `transition` 或 `transition-property`，即使没有时长，也优先于 API 动画。布尔值 `true` 默认选择 API 动画，仍遵循上述优先级。显式指定 `enable-animation="api"` 或 `enable-animation="transition"` 优先于自动检测。
+
+即使设置了 `enable-animation="transition"`，首次渲染时仍须指定过渡属性并保持属性列表稳定。后续可以通过 `wx:style` 更新时长、延迟和缓动函数。
 
 ```html
 <template>
   <!-- 场景：首次渲染只声明 property，后续动态设置时序参数 -->
   <view
-    enable-animation="transition"
-    style="transition-property: transform"
+    style="transition-property: transform; transform: translateX(0)"
     wx:style="{{ dynamicStyle }}"
   />
 </template>
@@ -631,7 +632,7 @@ Mpx 在 RN 平台支持 CSS 背景图及渐变背景，框架会自动处理样�
 | --- | --- | --- | --- |
 | `transition` | `property duration timing-function delay` | 过渡简写 | `transition: opacity 0.3s ease`；`transition: width 0.5s ease-in-out 0.1s` |
 | `transition-property` | `string` | 过渡属性（不支持 `all`）；属性列表在组件生命周期内必须保持稳定，不支持动态添加、移除或替换 | `transition-property: opacity, width` 指定多个过渡属性 |
-| `transition-duration` | `time` | 过渡持续时间，支持动态更新 | `transition-duration: 0.3s`；`transition-duration: 300ms`；可设为 `0s` 临时关闭过渡 |
+| `transition-duration` | `time` | 过渡持续时间，支持动态更新 | `transition-duration: 0.3s`、`transition-duration: 300ms`。临时关闭过渡时将时长和延迟都设为 `0s` |
 | `transition-delay` | `time` | 过渡延迟时间，支持动态更新 | `transition-delay: 0.1s` 延迟 0.1 秒后开始过渡 |
 | `transition-timing-function` | `linear` \| `ease` \| `ease-in` \| `ease-out` \| `ease-in-out` \| `cubic-bezier` | 过渡时间函数，支持动态更新 | `transition-timing-function: ease-in-out`；`transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1)` |
 

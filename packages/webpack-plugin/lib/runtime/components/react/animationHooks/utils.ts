@@ -171,6 +171,29 @@ export function getInitialVal (style: ExtendedViewStyle, key: string, initialVal
   }
   return style[key] === undefined ? initialValues[key] : style[key]
 }
+// 缺省时读取对应简写值，以免覆盖原生布局
+export function getTransitionValue (style: ExtendedViewStyle, key: string) {
+  if (isTransform(key)) return getInitialVal(style, key)
+  if (style[key] !== undefined) return style[key]
+
+  const edge = /^(margin|padding)(Top|Right|Bottom|Left)$/.exec(key)
+
+  if (edge) {
+    const [, name, side] = edge
+    const axis = side === 'Top' || side === 'Bottom'
+      ? 'Vertical'
+      : 'Horizontal'
+
+    return style[name + axis] ?? style[name] ?? transitionSupportedProperty[key]
+  }
+
+  if (key.startsWith('border')) {
+    return style[key.replace(/Top|Right|Bottom|Left/g, '')] ??
+        transitionSupportedProperty[key]
+  }
+
+  return transitionSupportedProperty[key]
+}
 // animated key transform 格式化
 export function formatAnimatedKeys (keys: string[]) {
   // console.log('formatAnimatedKeys keys=', keys)

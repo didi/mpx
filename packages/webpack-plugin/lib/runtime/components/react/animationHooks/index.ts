@@ -36,9 +36,8 @@ export default function useAnimationHooks<T, P> (props: _ViewProps & { enableAni
   if (animationType === 'animation') {
     // 暂不支持 CssAnimation 提示
     error('[Mpx runtime error]: CSS animation is not supported yet')
-    return { enableStyleAnimation: false }
   }
-  if (!animationTypeRef.current) return { enableStyleAnimation: false }
+  if (!animationTypeRef.current || animationTypeRef.current === 'animation') return { enableStyleAnimation: false }
 
   const hooksProps = { style: originalStyle }
   const transitionend = typeof bindtransitionend === 'function' ? bindtransitionend : undefined

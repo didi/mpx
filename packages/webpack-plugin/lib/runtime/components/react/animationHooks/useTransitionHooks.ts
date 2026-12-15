@@ -18,6 +18,7 @@ import {
   getTransformObj,
   getUnit,
   getInitialVal,
+  getTransitionValue,
   getAnimation,
   isTransform
 } from './utils'
@@ -119,7 +120,9 @@ function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
         transitionData = vals
       }
     } else {
-      const vals = parseTransitionSingleProp(parseValues(value, ','), prop)
+      // transitionDuration transitionDelay 支持 0
+      const isZeroTime = value === 0 && (prop === 'transitionDuration' || prop === 'transitionDelay')
+      const vals = parseTransitionSingleProp(isZeroTime ? ['0s'] : parseValues(value, ','), prop)
       // console.log(`parseTransitionStyle ${prop}=${value}  formatVal=`, vals)
       // formatVal [{"property": "transform"}, {"property": "marginLeft"}]
       if (transitionData.length) {
@@ -223,7 +226,7 @@ export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType
           transforms.push(key)
         })
       } else if (hasOwn(transitionSupportedProperty, property)) {
-        const defaultVal = getInitialVal(originalStyle, property)
+        const defaultVal = getTransitionValue(originalStyle, property)
         // console.log(`shareValMap property=${property} defaultVal=${defaultVal}`)
         valMap[property] = makeMutable(defaultVal)
         animatedKeys.push(property)
@@ -247,21 +250,14 @@ export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType
     animatedKeys.forEach(key => {
       // console.log(`createAnimation key=${key} originalStyle=`, originalStyle)
       const isTransformKey = isTransform(key)
-      let ruleV = originalStyle[key]
-      if (isTransformKey) {
-        const transform = getTransformObj(originalStyle.transform!)
-        ruleV = transform[key]
-      }
-      let toVal = ruleV !== undefined
-        ? ruleV
-        : transitionSupportedProperty[key]
+      let toVal = getTransitionValue(originalStyle, key)
       const shareVal = shareValMap[key].value
       const { delay = 0, duration, easing } = transitionMap[isTransformKey ? 'transform' : key]
-      // 无过渡或无法插值时直接更新，不创建动画及完成回调。
+      // 无过渡或无法插值或者值不变时直接更新，不创建动画及完成回调。
       if (
         (duration === 0 && delay === 0) ||
         toVal === undefined || shareVal === undefined ||
-        toVal === 'auto' || shareVal === 'auto'
+        toVal === 'auto' || shareVal === 'auto' || shareVal === toVal
       ) {
         cancelAnimation(shareValMap[key])
         shareValMap[key].value = toVal
