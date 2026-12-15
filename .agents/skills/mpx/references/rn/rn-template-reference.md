@@ -134,12 +134,12 @@ Mustache 与指令的基准写法见 [数据绑定与指令](../base/template-re
 
 ### view
 
-| 差异类型 | 说明 |
-| --- | --- |
-| 支持范围 | 不支持 `hover-stop-propagation`。 |
-| 事件差异 | `transitionend.detail` 为 `{ elapsedTime, finished, current }`。 |
-| 使用约束 | 背景能力和动画类型在首次渲染时确定。后续才传入 API 动画数据时，首次设置 `enable-animation="api"`。背景图相关 CSS 仅 `view` 支持，开启 `enable-background` 时提供唯一 key。 |
-| 使用约束 | 非 `text` 容器中的裸文字会被自动包装；会增加节点与渲染开销，优先显式使用 `text`。布局对齐见 [text 跨平台布局对齐](./rn-style-practice.md#text-跨平台布局对齐)。 |
+| 差异类型 | 说明                                                                                                                                                        |
+| --- |-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 支持范围 | 不支持 `hover-stop-propagation`。                                                                                                                             |
+| 事件差异 | `transitionend.detail` 为 `{ elapsedTime, finished, current }`。                                                                                            |
+| 使用约束 | 背景能力和动画类型在首次渲染时确定；生命周期内可能使用时，首次就显式开启。无需求时不开启，避免额外消耗；后续才传入 API 动画数据时，首次设置 `enable-animation="api"`；背景图相关 CSS 仅 `view` 支持，开启 `enable-background` 时提供唯一 key。 |
+| 使用约束 | 非 `text` 容器中的裸文字会被自动包装；会增加节点与渲染开销，优先显式使用 `text`。布局对齐见 [text 跨平台布局对齐](./rn-style-practice.md#text-跨平台布局对齐)。                                                |
 
 **扩展属性**
 
