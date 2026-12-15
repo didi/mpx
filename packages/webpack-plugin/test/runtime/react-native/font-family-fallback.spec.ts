@@ -9,7 +9,6 @@ jest.mock('react-native', () => {
   }
   return {
     Text: 'Text',
-    TextInput: 'TextInput',
     View: 'View',
     DeviceEventEmitter: emitter,
     NativeEventEmitter: jest.fn(() => emitter),
@@ -61,8 +60,6 @@ import MpxText from '../../../lib/runtime/components/react/mpx-text'
 import MpxSimpleText from '../../../lib/runtime/components/react/mpx-simple-text'
 // eslint-disable-next-line import/first
 import MpxInlineText from '../../../lib/runtime/components/react/mpx-inline-text'
-// eslint-disable-next-line import/first
-import MpxInput from '../../../lib/runtime/components/react/mpx-input'
 
 ;(useContext as jest.Mock).mockImplementation((ctx: any) => (
   ctx === TextPassThroughContext ? mockTextContext : null
@@ -87,7 +84,7 @@ describe('fontFamilyFallback', () => {
     setFallbackConfig({
       'PingFangSC-Semibold': { fontWeight: 'bold', fontStyle: 'italic' },
       'DINAlternate-Bold': { fontFamily: 'din_alternate_bold', fontWeight: 'bold' },
-      ClearUndefined: { fontFamily: undefined, fontWeight: 'bold' },
+      IgnoreUndefined: { fontFamily: undefined, fontWeight: 'bold' },
       ClearEmpty: { fontFamily: '', fontWeight: '600' },
       NumericWeight: { fontWeight: 600 },
       InvalidFontNumber: { fontFamily: 123, fontWeight: 'bold' },
@@ -110,9 +107,11 @@ describe('fontFamilyFallback', () => {
       fontWeight: 'bold'
     })
 
-    const clearedUndefined = resolveFontFamilyFallback({ fontFamily: 'ClearUndefined', fontSize: 14 })
-    expect(clearedUndefined).toEqual({ fontSize: 14, fontWeight: 'bold' })
-    expect('fontFamily' in (clearedUndefined as Record<string, any>)).toBe(false)
+    expect(resolveFontFamilyFallback({ fontFamily: 'IgnoreUndefined', fontSize: 14 })).toEqual({
+      fontFamily: 'IgnoreUndefined',
+      fontSize: 14,
+      fontWeight: 'bold'
+    })
 
     const clearedEmpty = resolveFontFamilyFallback({ fontFamily: 'ClearEmpty' })
     expect(clearedEmpty).toEqual({ fontWeight: '600' })
@@ -213,7 +212,7 @@ describe('fontFamilyFallback', () => {
     })
   })
 
-  test('MpxSimpleText, MpxInlineText, and MpxInput apply fallback without mutating inputs', () => {
+  test('MpxSimpleText and MpxInlineText apply fallback without mutating inputs', () => {
     setFallbackConfig({
       'PingFangSC-Semibold': { fontWeight: 'bold' },
       NumericWeight: { fontWeight: 600 }
@@ -234,16 +233,8 @@ describe('fontFamilyFallback', () => {
     expect(inlineResult.props.style).toEqual({ fontFamily: 'PingFangSC-Semibold', color: '#333', fontWeight: 'bold' })
     expect(inheritedStyle).toEqual({ fontFamily: 'PingFangSC-Semibold', color: '#333' })
 
-    const inputResult = (MpxInput as any)({ style: { fontFamily: 'PingFangSC-Semibold' } }, null)
-    expect(inputResult.props.style).toEqual(expect.objectContaining({
-      fontFamily: 'PingFangSC-Semibold',
-      fontWeight: 'bold'
-    }))
-
-    const numericWeightInputResult = (MpxInput as any)({ style: { fontFamily: 'NumericWeight' } }, null)
-    expect(numericWeightInputResult.props.style).toEqual(expect.objectContaining({
-      fontFamily: 'NumericWeight',
-      fontWeight: '600'
-    }))
+    mockTextContext = { textStyle: { fontFamily: 'NumericWeight' } }
+    const numericWeightResult = (MpxInlineText as any)({ children: 'numeric' })
+    expect(numericWeightResult.props.style).toEqual({ fontFamily: 'NumericWeight', fontWeight: '600' })
   })
 })

@@ -1510,10 +1510,12 @@ export function resolveFontFamilyFallback<T extends TextStyle | undefined> (
   Object.keys(fallbackStyle).forEach((key) => {
     const val = fallbackStyle[key]
     if (key === 'fontFamily') {
-      if (typeof val === 'string' && val) {
-        targetStyle.fontFamily = val
-      } else if (val === undefined || val === '') {
-        delete targetStyle.fontFamily
+      if (typeof val === 'string') {
+        if (val) {
+          targetStyle.fontFamily = val
+        } else {
+          delete targetStyle.fontFamily
+        }
       }
     } else if (val !== undefined && targetStyle[key] == null) {
       if (key === 'fontWeight' && isNumber(val)) {
