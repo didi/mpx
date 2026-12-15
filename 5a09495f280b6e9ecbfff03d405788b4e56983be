@@ -1,0 +1,33 @@
+lerna.json
+  s_5cc78eddbfd141::t_51c9904d9c77b8 2-12
+packages/babel-plugin-inject-page-events/src/index.js
+  s_5cc78eddbfd141::t_406abaaa0ba58d 1-25,63
+packages/core/__tests__/common/transferOptions.spec.js
+  s_5cc78eddbfd141::t_7d49aa397eb473 8,26-50
+packages/core/src/core/transferOptions.js
+  s_5cc78eddbfd141::t_cfd16663fc6815 7-11,13,17,21
+packages/webpack-plugin/lib/index.js
+  s_5cc78eddbfd141::t_5e325b3b8b0b93 84-85,754,1459
+packages/webpack-plugin/lib/utils/check-compiler-versions.js
+  s_5cc78eddbfd141::t_8dcc2cd5353e10 1-72
+packages/webpack-plugin/test/babel-inject-page-events-version.spec.js
+  s_5cc78eddbfd141::t_1cdd3db74578f4 1-63
+packages/webpack-plugin/test/integration/version-compatibility.spec.js
+  s_5cc78eddbfd141::t_2449e77d360dfe 1-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612100003.100",
+  "base_commit_sha": "5a09495f280b6e9ecbfff03d405788b4e56983be",
+  "prompts": {},
+  "sessions": {
+    "s_5cc78eddbfd141": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25f03-f31f-7472-a54b-729fe81a7443",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "mackwang <mackwang@didiglobal.com>"
+    }
+  }
+}

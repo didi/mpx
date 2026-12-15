@@ -1,0 +1,65 @@
+docs-vitepress/articles/mpx2.md
+  s_5cc78eddbfd141::t_b880be81c9de73 151-152,178-179,537,541,547,551
+packages/babel-plugin-inject-page-events/AGENTS.md
+  s_5cc78eddbfd141::t_5decd68051cf79 3,16,20-22
+packages/babel-plugin-inject-page-events/src/index.js
+  s_5cc78eddbfd141::t_a0efefd261853c 43
+packages/core/__tests__/common/transferOptions.spec.js
+  s_5cc78eddbfd141::t_d1ca08ee40e627 1-24
+packages/core/__tests__/rn/createApp.spec.js
+  s_5cc78eddbfd141::t_95073bfb564b89 128,135-137,159-160,168,176,245,251,460,491,501,504,510,534,561,583
+packages/core/__tests__/rn/reactivity-debug.spec.js
+  s_5cc78eddbfd141::t_75609e100388ba 46-47
+packages/core/__tests__/web/implement.spec.js
+  s_5cc78eddbfd141::t_080f52a4caeeab 85,90,95-96
+packages/core/src/core/transferOptions.js
+  s_5cc78eddbfd141::t_4d643515c159e5 8,12,21,23,25,27,29,31,33,35,37,40,46,49
+packages/core/src/platform/createApp.ios.js
+  s_5cc78eddbfd141::t_fd94b93b33663e 57-58,74,149
+packages/core/src/platform/createApp.js
+  s_5cc78eddbfd141::t_f8b6761d4f1268 109-110
+packages/core/src/platform/patch/getDefaultOptions.ali.js
+  s_5cc78eddbfd141::t_bda01f259e01af 51,56,60,66,70,76,80
+packages/core/src/platform/patch/getDefaultOptions.ios.js
+  s_5cc78eddbfd141::t_201fd5e5305b74 264,270
+packages/core/src/platform/patch/getDefaultOptions.js
+  s_5cc78eddbfd141::t_2db6d35cdd3102 89,94,98,104,108,114,118
+packages/core/src/platform/patch/index.js
+  s_5cc78eddbfd141::t_a9723244919ae6 47-48
+packages/webpack-plugin/lib/react/processScript.js
+  s_5cc78eddbfd141::t_c9b7cf3e37ec6a 51,68
+packages/webpack-plugin/lib/react/processStyles.js
+  s_5cc78eddbfd141::t_f59e3b8364105f 127
+packages/webpack-plugin/lib/react/processTemplate.js
+  s_5cc78eddbfd141::t_5b3ad445f7187a 62,194,202,206,210,213
+packages/webpack-plugin/lib/react/script-helper.js
+  s_5cc78eddbfd141::t_fe3ba19c3b9bf0 166,172-173
+packages/webpack-plugin/lib/template-compiler/index.js
+  s_5cc78eddbfd141::t_d3fa5e57ad34c8 108,112,133,138,153,157,161
+packages/webpack-plugin/lib/web/processScript.js
+  s_5cc78eddbfd141::t_f5fefc4bb7190a 113
+packages/webpack-plugin/lib/web/script-helper.js
+  s_5cc78eddbfd141::t_36bf8f983dfaa3 157,188
+packages/webpack-plugin/test/platform/common/bind-this.spec.js
+  s_5cc78eddbfd141::t_5c48173cce482a 7,61,110,128,147,208,276,297,321,333,344,359,388,411,444
+packages/webpack-plugin/test/runtime/web/option-processor.spec.js
+  s_5cc78eddbfd141::t_600fdbc658ca1e 9,31,49
+packages/webpack-plugin/test/template-compiler/rn-process-template.spec.js
+  s_5cc78eddbfd141::t_a7dc88df0446e3 57,147,176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612100003.100",
+  "base_commit_sha": "3bd9b2110cc462ea37fc3960ce8e9469825c1f80",
+  "prompts": {},
+  "sessions": {
+    "s_5cc78eddbfd141": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25f03-f31f-7472-a54b-729fe81a7443",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "mackwang <mackwang@didiglobal.com>"
+    }
+  }
+}

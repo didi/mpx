@@ -1,0 +1,25 @@
+lerna.json
+  s_5cc78eddbfd141::t_d91e0aaa39c40d 2-3
+packages/core/src/core/transferOptions.js
+  s_5cc78eddbfd141::t_f1aa3e73591fb8 8,12,16
+packages/webpack-plugin/lib/index.js
+  s_5cc78eddbfd141::t_ed9315a9ef0af9 84
+packages/webpack-plugin/lib/utils/check-core-version-match.js
+  s_5cc78eddbfd141::t_4d64638452d06b 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612100003.100",
+  "base_commit_sha": "3aba57f33bcaa82d989127536292311e85045d69",
+  "prompts": {},
+  "sessions": {
+    "s_5cc78eddbfd141": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25f03-f31f-7472-a54b-729fe81a7443",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "mackwang <mackwang@didiglobal.com>"
+    }
+  }
+}
