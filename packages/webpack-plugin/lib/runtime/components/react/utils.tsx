@@ -1501,7 +1501,7 @@ export function resolveFontFamilyFallback (textStyle?: Record<string, any>) {
   if (!fallbackMap || typeof textStyle?.fontFamily !== 'string') return
 
   if (!hasOwn(fallbackMap, textStyle.fontFamily)) {
-    // 精简组件跳过了 useTransformStyle，原值未命中时按需规范化行内字体名。
+    // mpx-simple-text / mpx-simple-view 跳过了 useTransformStyle，行内 fontFamily 可能带引号或逗号；原值未命中时去引号并取首字体后再查表
     if (!/["',]/.test(textStyle.fontFamily)) return
     transformFontFamily(textStyle)
     if (!hasOwn(fallbackMap, textStyle.fontFamily)) return
