@@ -106,11 +106,12 @@ export const animationAPIInitialValue: ExtendedViewStyle = Object.assign({
 // transition property
 export const transitionSupportedProperty = Object.assign({
   color: 'transparent',
-  borderColor: 'transparent',
-  borderBottomColor: 'transparent',
-  borderLeftColor: 'transparent',
-  borderRightColor: 'transparent',
-  borderTopColor: 'transparent',
+  // borderColor 等要求设置初始值才有动画
+  borderColor: undefined,
+  borderBottomColor: undefined,
+  borderLeftColor: undefined,
+  borderRightColor: undefined,
+  borderTopColor: undefined,
   borderTopLeftRadius: 0,
   borderTopRightRadius: 0,
   borderBottomLeftRadius: 0,

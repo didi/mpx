@@ -99,6 +99,7 @@ function parseTransitionSingleProp (vals: string[], property: string) {
 function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
   let transitionData: AnimationDataType[] = []
   Object.entries(originalStyle).filter(arr => arr[0].includes('transition')).forEach(([prop, value]) => {
+    if (value === undefined || value === null) return
     if (prop === 'transition') {
       const vals = parseValues(value, ',').map(item => {
         return parseTransitionSingleProp(parseValues(item), prop).reduce((map, subItem) => {
@@ -145,9 +146,10 @@ function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
   // 从style 中解析的动画数据，结构如下：
   // transitionMap= {"marginLeft": {"delay": 0, "duration": 3000, "easing": []}, "transform": {"delay": 0, "duration": 3000, "easing": []}}
   const transitionMap = transitionData.reduce((acc, cur) => {
-    // hasOwn(transitionSupportedProperty, dash2hump(val)) || val === Transform
     const { property = '', duration = 0, delay = 0, easing = Easing.inOut(Easing.ease) } = cur
-    if ((hasOwn(transitionSupportedProperty, dash2hump(property)) || property === 'transform') && duration >= 0) {
+    // transform 子函数仅允许通过 transform 声明参与过渡
+    if (isTransform(property)) return acc
+    if ((property === 'transform' || hasOwn(transitionSupportedProperty, property)) && duration >= 0) {
       acc[property] = {
         duration,
         delay,

@@ -61,6 +61,44 @@ afterEach(() => {
   jest.clearAllMocks()
 })
 
+describe('transition 声明解析', () => {
+  test.each([
+    { prop: 'transitionDuration', value: '500ms', empty: undefined },
+    { prop: 'transitionDelay', value: '200ms', empty: null },
+    { prop: 'transitionTimingFunction', value: 'ease-in', empty: undefined }
+  ])('$prop 动态清空时沿用简写', ({ prop, value, empty }) => {
+    const transition = 'opacity 300ms linear 100ms'
+    renderStyle({ transition, [prop]: value, opacity: 0 })
+    renderStyle({ transition, [prop]: empty, opacity: 1 })
+    expect(withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 300 }))
+    expect(withDelay).toHaveBeenCalledWith(100, 1)
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  test('数值 0 仍能覆盖简写的时长和延迟', () => {
+    const transition = 'opacity 300ms linear 100ms'
+    renderStyle({ transition, opacity: 0 })
+    expect(renderStyle({ transition, transitionDuration: 0, transitionDelay: 0, opacity: 1 }).opacity).toBe(1)
+    expect(withTiming).not.toHaveBeenCalled()
+    expect(withDelay).not.toHaveBeenCalled()
+  })
+
+  test.each([{ transitionProperty: 'translateX' }, { transition: 'translateX 0s' }])('忽略独立声明的变换子函数 %p', style => {
+    renderStyle(Object.assign({ transform: [{ translateX: 0 }] }, style))
+    expect(renderStyle(Object.assign({ transform: [{ translateX: 50 }] }, style))).toEqual({})
+    expect(withTiming).not.toHaveBeenCalled()
+  })
+
+  test('忽略变换子函数时保留其他属性的时序索引', () => {
+    const style = { transitionProperty: 'translateX, opacity', transitionDuration: '100ms, 500ms' }
+    renderStyle(Object.assign({ opacity: 0, transform: [{ translateX: 0 }] }, style))
+    const result = renderStyle(Object.assign({ opacity: 1, transform: [{ translateX: 50 }] }, style))
+    expect(result).toEqual({ opacity: 1 })
+    expect(withTiming).toHaveBeenCalledTimes(1)
+    expect(withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 500 }))
+  })
+})
+
 describe('transition 缺省约束', () => {
   test.each(constraintKeys)('%s 保留追踪且不会在首帧补零', (key) => {
     const result = renderStyle({ transitionProperty: key, transitionDuration: '0s' })
