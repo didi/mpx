@@ -1,0 +1,21 @@
+packages/webpack-plugin/test/runtime/react-native/use-transition-hooks.spec.ts
+  s_cabde927b2c42c::t_c2efea2f7161b3 64-101
+packages/webpack-plugin/lib/runtime/components/react/animationHooks/useTransitionHooks.ts
+  s_cabde927b2c42c::t_5b4e1372be5198 152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612152207.149",
+  "base_commit_sha": "31b0b4fb3344d6443b112f60571dec047994dbbd",
+  "prompts": {},
+  "sessions": {
+    "s_cabde927b2c42c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27cbc-ce0d-7493-a407-b1a77017e866",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "huajingwen <huajingwen@didiglobal.com>"
+    }
+  }
+}
