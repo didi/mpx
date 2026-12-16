@@ -106,11 +106,12 @@ export const animationAPIInitialValue: ExtendedViewStyle = Object.assign({
 // transition property
 export const transitionSupportedProperty = Object.assign({
   color: 'transparent',
-  borderColor: 'transparent',
-  borderBottomColor: 'transparent',
-  borderLeftColor: 'transparent',
-  borderRightColor: 'transparent',
-  borderTopColor: 'transparent',
+  // borderColor 等要求设置初始值才有动画
+  borderColor: undefined,
+  borderBottomColor: undefined,
+  borderLeftColor: undefined,
+  borderRightColor: undefined,
+  borderTopColor: undefined,
   borderTopLeftRadius: 0,
   borderTopRightRadius: 0,
   borderBottomLeftRadius: 0,
@@ -128,10 +129,10 @@ export const transitionSupportedProperty = Object.assign({
   marginTop: 0,
   marginHorizontal: 0,
   marginVertical: 0,
-  maxHeight: 0,
-  maxWidth: 0,
-  minHeight: 0,
-  minWidth: 0,
+  maxHeight: undefined,
+  maxWidth: undefined,
+  minHeight: undefined,
+  minWidth: undefined,
   padding: 0,
   paddingBottom: 0,
   paddingLeft: 0,
@@ -141,7 +142,13 @@ export const transitionSupportedProperty = Object.assign({
   paddingVertical: 0,
   fontSize: 0, // Todo
   letterSpacing: 0 // Todo
-}, animationAPIInitialValue)
+}, animationAPIInitialValue, {
+  // transition 未声明的定位属性不能补零，以免覆盖原生布局。
+  top: undefined,
+  right: undefined,
+  bottom: undefined,
+  left: undefined
+})
 
 // export type PropertyType = keyof transitionSupportedProperty
 // transform
@@ -154,16 +161,39 @@ export function getTransformObj (transforms: { [propName: string]: string | numb
   }, {} as { [propName: string]: string | number })
 }
 // 获取样式初始值（prop style or 默认值）
-export function getInitialVal (style: ExtendedViewStyle, key: string) {
+export function getInitialVal (style: ExtendedViewStyle, key: string, initialValues: ExtendedViewStyle = transitionSupportedProperty) {
   if (isTransform(key) && Array.isArray(style.transform)) {
-    let initialVal = transitionSupportedProperty[key]
+    let initialVal = initialValues[key]
     // 仅支持 { transform: [{rotateX: '45deg'}, {rotateZ: '0.785398rad'}] } 格式的初始样式
     style.transform.forEach(item => {
       if (item[key] !== undefined) initialVal = item[key]
     })
     return initialVal
   }
-  return style[key] === undefined ? transitionSupportedProperty[key] : style[key]
+  return style[key] === undefined ? initialValues[key] : style[key]
+}
+// 缺省时读取对应简写值，以免覆盖原生布局
+export function getTransitionValue (style: ExtendedViewStyle, key: string) {
+  if (isTransform(key)) return getInitialVal(style, key)
+  if (style[key] !== undefined) return style[key]
+
+  const edge = /^(margin|padding)(Top|Right|Bottom|Left)$/.exec(key)
+
+  if (edge) {
+    const [, name, side] = edge
+    const axis = side === 'Top' || side === 'Bottom'
+      ? 'Vertical'
+      : 'Horizontal'
+
+    return style[name + axis] ?? style[name] ?? transitionSupportedProperty[key]
+  }
+
+  if (key.startsWith('border')) {
+    return style[key.replace(/Top|Right|Bottom|Left/g, '')] ??
+        transitionSupportedProperty[key]
+  }
+
+  return transitionSupportedProperty[key]
 }
 // animated key transform 格式化
 export function formatAnimatedKeys (keys: string[]) {

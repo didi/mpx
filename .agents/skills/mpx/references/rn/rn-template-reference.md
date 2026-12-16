@@ -134,12 +134,12 @@ Mustache 与指令的基准写法见 [数据绑定与指令](../base/template-re
 
 ### view
 
-| 差异类型 | 说明 |
-| --- | --- |
-| 支持范围 | 不支持 `hover-stop-propagation`。 |
-| 事件差异 | `transitionend.detail` 为 `{ elapsedTime, finished, current }`。 |
-| 使用约束 | `enable-background`、`enable-animation` 等样式能力须在首次渲染确定；生命周期内可能使用时，首次就显式开启。无需求时不开启，避免额外消耗；背景图相关 CSS 仅 `view` 支持，开启 `enable-background` 时提供唯一 key。 |
-| 使用约束 | 非 `text` 容器中的裸文字会被自动包装；会增加节点与渲染开销，优先显式使用 `text`。布局对齐见 [text 跨平台布局对齐](./rn-style-practice.md#text-跨平台布局对齐)。 |
+| 差异类型 | 说明                                                                                                                                                        |
+| --- |-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 支持范围 | 不支持 `hover-stop-propagation`。                                                                                                                             |
+| 事件差异 | `transitionend.detail` 为 `{ elapsedTime, finished, current }`。                                                                                            |
+| 使用约束 | 背景能力和动画类型在首次渲染时确定；生命周期内可能使用时，首次就显式开启。无需求时不开启，避免额外消耗；后续才传入 API 动画数据时，首次设置 `enable-animation="api"`；背景图相关 CSS 仅 `view` 支持，开启 `enable-background` 时提供唯一 key。 |
+| 使用约束 | 非 `text` 容器中的裸文字会被自动包装；会增加节点与渲染开销，优先显式使用 `text`。布局对齐见 [text 跨平台布局对齐](./rn-style-practice.md#text-跨平台布局对齐)。                                                |
 
 **扩展属性**
 
@@ -155,12 +155,12 @@ Mustache 与指令的基准写法见 [数据绑定与指令](../base/template-re
 | 值 | 行为 |
 | --- | --- |
 | 未设置、`false`、`'none'` | 按样式和 `animation` 属性自动检测动画类型，不会强制关闭已检测到的动画。 |
-| `true` | 默认选择 `createAnimation` API 动画；若同时检测到 transition 样式，则优先选择 transition。 |
+| `true` | 默认选择 `createAnimation` API 动画。声明了 `transition` 或 `transition-property` 时，优先使用 CSS transition，即使未设置时长。 |
 | `'api'` | 显式选择 `createAnimation` API 动画，优先于样式自动检测，需配合 `animation` 属性传入动画数据。 |
-| `'transition'` | 显式选择 CSS transition 动画，优先于自动检测，需配合 transition 样式。 |
+| `'transition'` | 显式选择 CSS transition，优先于自动检测。首次渲染时仍须通过 `transition-property` 或 `transition` 简写指定过渡属性。 |
 | `'animation'` | 识别为 CSS animation，但当前不支持，会提示错误且不启用动画渲染。 |
 
-动画类型在首次渲染时确定，同一实例不能从无动画切换为有动画，也不能在 API 与 transition 之间切换。首次没有 transition、后续才动态添加时，应从首次渲染起设置 `enable-animation="transition"`；`true` 不能代替此预声明。
+动画类型在首次渲染时确定，同一实例不能从无动画切换为有动画，也不能在 API 与 CSS transition 之间切换。自动检测时，仅声明 `transition-property` 就会优先使用 CSS transition，即使同时传入了 `animation` 数据。过渡属性列表须保持稳定，时长、延迟和缓动函数可动态更新。
 
 ### text
 

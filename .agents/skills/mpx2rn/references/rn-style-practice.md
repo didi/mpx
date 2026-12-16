@@ -433,7 +433,7 @@ Mpx2RN 的基础组件出于性能考虑，会在首次渲染时检测 CSS 变�
 | CSS 变量 | 所有基础组件；声明了 `is-simple` 的组件不支持 | 样式中声明 `--*` 变量或使用 `var(...)` | CSS 变量声明或使用可能发生动态变更时，添加 `enable-var="{{true}}"` |
 | 文本样式与文本属性透传 | 除 `text` 外的所有基础组件，`text` 默认支持无需预声明；声明了 `is-simple` 的组件不支持 | 使用 `color`、`letter-spacing`、`line-height`、`include-font-padding`、`writing-direction`、`font-*`、`text-*` 样式，或 `ellipsizeMode`、`numberOfLines` 属性 | 上述文本样式或属性可能发生动态变更时，添加 `enable-text-pass-through="{{true}}"` |
 | 背景图像 | `view`、`cover-view`、`navigator`；声明了 `is-simple` 的组件不支持 | 使用 `background-image`、`background-size`、`background-repeat`、`background-position` 或包含这些属性的 `background` 简写；仅使用 `background-color` 不计入 | 上述背景样式可能发生动态变更时，添加 `enable-background="{{true}}"` |
-| 动画 | `view`、`cover-view`、`navigator`；声明了 `is-simple` 的组件不支持 | 使用模板 `animation` 属性或 `transition` 样式；CSS `animation` 当前不支持 | 对应写法可能发生动态变更时，API 动画添加 `enable-animation="api"`，transition 添加 `enable-animation="transition"`；同一节点不要切换类型 |
+| 动画 | `view`；声明了 `is-simple` 的组件不支持 | 使用模板 `animation` 属性或 `transition`、`transition-property` 样式。CSS `animation` 当前不支持 | 后续才传入 API 动画数据时，首次设置 `enable-animation="api"`。CSS transition 须在首次渲染时指定过渡属性并保持列表稳定，时序可动态更新。同一实例不切换类型 |
 
 仅普通属性值或样式值发生变化、能力类型始终存在时无需预声明。`enable-fast-image`、`background-color` 和普通布局样式不属于上述预声明条件。
 
