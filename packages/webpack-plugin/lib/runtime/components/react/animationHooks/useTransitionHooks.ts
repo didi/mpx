@@ -170,8 +170,7 @@ export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType
   // console.log(`useTransitionHooks, props=`, props)
   const { style: originalStyle = {}, transitionend } = props
   const originalTransform = originalStyle.transform
-  // style变更标识(首次render不执行)，初始值为0，首次渲染后为1
-  const animationDeps = useRef(0)
+  const lastStyleRef = useRef(originalStyle)
   // transition 时序属性动态更新追踪
   const lastTransitionStyleRef = useRef<Record<string, any>>(
     transitionKeys.reduce((acc, key) => { acc[key] = originalStyle[key]; return acc }, {} as Record<string, any>)
@@ -245,15 +244,17 @@ export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType
   const runOnJSCallbackRef = useRef({})
   const runOnJSCallback = useRunOnJSCallback(runOnJSCallbackRef)
   // 根据 animation action 创建&驱动动画
-  function createAnimation () {
+  function createAnimation (lastStyle: ExtendedViewStyle) {
     let transformTransitionendDone = false
     animatedKeys.forEach(key => {
-      // console.log(`createAnimation key=${key} originalStyle=`, originalStyle)
-      const isTransformKey = isTransform(key)
       let toVal = getTransitionValue(originalStyle, key)
+      // 目标不变时保留原过渡（包括延迟阶段），新时序在下次目标变化时生效。
+      if (toVal === getTransitionValue(lastStyle, key)) return
+
+      const isTransformKey = isTransform(key)
       const shareVal = shareValMap[key].value
       const { delay = 0, duration, easing } = transitionMap[isTransformKey ? 'transform' : key]
-      // 无过渡或无法插值或者值不变时直接更新，不创建动画及完成回调。
+      // 无过渡、无法插值或新目标等于当前帧时，取消旧动画并直接更新。
       if (
         (duration === 0 && delay === 0) ||
         toVal === undefined || shareVal === undefined ||
@@ -301,13 +302,10 @@ export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType
   }
   // ** style 更新
   useEffect(() => {
-    // console.log('useEffect originalStyle animationDeps=', animationDeps.current, originalStyle)
-    // 首次不执行
-    if (!animationDeps.current) {
-      animationDeps.current = 1
-      return
-    }
-    createAnimation()
+    const lastStyle = lastStyleRef.current
+    if (lastStyle === originalStyle) return
+    lastStyleRef.current = originalStyle
+    createAnimation(lastStyle)
   }, [originalStyle])
   // ** 清空动画
   useEffect(() => {

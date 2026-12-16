@@ -143,6 +143,52 @@ describe('transition 缺省约束', () => {
 })
 
 describe('transition 完成事件', () => {
+  test.each(['2s linear', '0s linear', '1s ease-in', '1s linear 100ms'])('运行中仅修改时序为 %s 时保留原过渡', (timing) => {
+    const transitionend = jest.fn()
+    const transition = 'opacity 1s linear'
+    renderStyle({ transition, opacity: 0 }, transitionend)
+    // 模拟动画停留在中间帧，当前值与目标值不同。
+    ;(withTiming as jest.Mock).mockReturnValueOnce(0.25)
+    renderStyle({ transition, opacity: 1 }, transitionend)
+    const result = renderStyle({ transition: `opacity ${timing}`, opacity: 1 }, transitionend)
+    expect(result.opacity).toBe(0.25)
+    expect(withTiming).toHaveBeenCalledTimes(1)
+    expect(withDelay).not.toHaveBeenCalled()
+    expect(cancelAnimation).not.toHaveBeenCalled()
+    const onComplete = (withTiming as jest.Mock).mock.calls[0][2]
+    onComplete(true, 1)
+    expect(transitionend).toHaveBeenCalledTimes(1)
+    expect(transitionend).toHaveBeenCalledWith(true, 1, 1000)
+  })
+
+  test('延迟中修改 delay 保留原过渡，撤回到当前值时仅取消旧动画', () => {
+    const transitionend = jest.fn()
+    const transition = 'opacity 300ms linear 100ms'
+    renderStyle({ transition, opacity: 0 }, transitionend)
+    ;(withDelay as jest.Mock).mockReturnValueOnce(0)
+    renderStyle({ transition, opacity: 1 }, transitionend)
+    renderStyle({ transition, transitionDelay: '200ms', opacity: 1 }, transitionend)
+    expect(cancelAnimation).not.toHaveBeenCalled()
+    renderStyle({ transition, transitionDelay: '200ms', opacity: 0 }, transitionend)
+    expect(cancelAnimation).toHaveBeenCalledTimes(1)
+    expect(withTiming).toHaveBeenCalledTimes(1)
+    expect(withDelay).toHaveBeenCalledTimes(1)
+    expect(transitionend).not.toHaveBeenCalled()
+  })
+
+  test('多个属性共用新时序时只对目标变化的属性创建过渡', () => {
+    const transitionProperty = 'opacity, width'
+    renderStyle({ transitionProperty, transitionDuration: '1s', opacity: 0, width: 10 })
+    ;(withTiming as jest.Mock).mockReturnValueOnce(0.25)
+    renderStyle({ transitionProperty, transitionDuration: '1s', opacity: 1, width: 10 })
+    const style = { transitionProperty, transitionDuration: '300ms', transitionDelay: '100ms', opacity: 1, width: 20 }
+    expect(renderStyle(style).opacity).toBe(0.25)
+    expect(withTiming).toHaveBeenCalledTimes(2)
+    expect(withTiming).toHaveBeenLastCalledWith(20, expect.objectContaining({ duration: 300 }))
+    expect(withDelay).toHaveBeenCalledWith(100, 20)
+    expect(cancelAnimation).not.toHaveBeenCalled()
+  })
+
   test.each([
     ['opacity', 1, 0.5],
     ['transform', [{ translateX: 0 }, { scaleX: 1 }], [{ translateX: 120 }, { scaleX: 2 }]]
@@ -178,7 +224,7 @@ describe('transition 完成事件', () => {
     expect(transitionend).toHaveBeenCalledWith(true, 0.5, duration)
   })
 
-  test('运行中关闭过渡会取消旧动画，不派发完成事件', () => {
+  test('运行中同时改变目标和关闭过渡会取消旧动画，不派发完成事件', () => {
     const transitionend = jest.fn()
     renderStyle({ transition: 'opacity 300ms', opacity: 1 }, transitionend)
     renderStyle({ transition: 'opacity 300ms', opacity: 0.5 }, transitionend)
