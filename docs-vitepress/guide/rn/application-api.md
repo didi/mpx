@@ -557,7 +557,7 @@ Record<string, Partial<TextStyle>>
 
 用于为 RN `text` 组件（`text` 及容器内自动包裹的裸文本）配置按 `fontFamily` 命中的全局兜底样式，解决部分字体（如 iOS 字体 PostScript 名）在 Android / HarmonyOS 等端不生效或跨端字体名不一致的问题。
 
-Mpx 优先按节点最终合并后的 `fontFamily` 匹配配置。精简组件的行内字体名如果包含引号或逗号且未直接命中，Mpx 会去除引号并取第一个字体名重新匹配。
+Mpx 按节点最终合并后的 `fontFamily` 精确匹配配置表中的键。使用 `<text is-simple>` 或 `<view is-simple>` 时，行内样式请直接写不带引号的单个字体名，例如 `style="font-family: PingFangSC-Semibold"`。
 
 - 命中后，配置中的非空字符串 `fontFamily` 会替换原字体名，空字符串 `''` 会移除该属性。未声明该键或传入 `undefined` 等非字符串值时保留原字体名。
 - 对于其余 RN `TextStyle` 属性（如 `fontWeight`、`fontStyle`、`includeFontPadding`），用户显式声明的同名样式属性（含从祖先继承的值）优先。数值型兜底 `fontWeight` 会自动转为字符串。

@@ -115,14 +115,13 @@ describe('fontFamilyFallback', () => {
     })
   })
 
-  test('skips missing config and invalid mappings and matches only own keys before and after normalization', () => {
-    const unconfigured = { fontFamily: '"X", serif' }
+  test('only matches exact own keys with valid fallback styles', () => {
+    const unconfigured = { fontFamily: 'X' }
     resolveFontFamilyFallback(unconfigured)
-    expect(unconfigured).toEqual({ fontFamily: '"X", serif' })
+    expect(unconfigured).toEqual({ fontFamily: 'X' })
 
     setFallbackConfig(Object.assign(Object.create({ Inherited: { fontWeight: 'bold' } }), {
       X: { fontWeight: 'normal' },
-      '"X", serif': { fontWeight: 'bold' },
       BadString: 'invalid',
       BadNull: null,
       BadArray: ['bold']
@@ -133,19 +132,11 @@ describe('fontFamilyFallback', () => {
     resolveFontFamilyFallback(noFamily)
     expect(noFamily).toEqual({ fontSize: 16 })
 
-    ;['Unmatched', 'Inherited', 'BadString', 'BadNull', 'BadArray'].forEach((fontFamily) => {
+    ;['Unmatched', "'X'", 'X, serif', 'Inherited', 'BadString', 'BadNull', 'BadArray'].forEach((fontFamily) => {
       const style = { fontFamily }
       resolveFontFamilyFallback(style)
       expect(style).toStrictEqual({ fontFamily })
     })
-
-    const exactMatch = { fontFamily: '"X", serif' }
-    resolveFontFamilyFallback(exactMatch)
-    expect(exactMatch).toEqual({ fontFamily: '"X", serif', fontWeight: 'bold' })
-
-    const inherited = { fontFamily: '"Inherited", serif' }
-    resolveFontFamilyFallback(inherited)
-    expect(inherited).not.toHaveProperty('fontWeight')
   })
 
   test('MpxText applies fallback on local and inherited fontFamily without polluting child pass-through', () => {
@@ -203,26 +194,26 @@ describe('fontFamilyFallback', () => {
     expect(child.props.style).toEqual({ fontFamily: 'Large', fontSize: 8, fontWeight: 'bold' })
   })
 
-  test('MpxSimpleText and MpxInlineText normalize quoted and comma-separated families without mutating inputs', () => {
+  test('MpxSimpleText and MpxInlineText apply fallback without mutating inputs', () => {
     setFallbackConfig({
       'PingFangSC-Semibold': { fontWeight: 'bold' },
       NumericWeight: { fontWeight: 600 }
     })
 
-    const simpleStyle = { fontFamily: "'PingFangSC-Semibold'", fontSize: 18 }
+    const simpleStyle = { fontFamily: 'PingFangSC-Semibold', fontSize: 18 }
     const simpleResult = (MpxSimpleText as any)({
       style: simpleStyle,
       children: createElement('View', null)
     })
     expect(simpleResult.props.style).toEqual({ fontFamily: 'PingFangSC-Semibold', fontSize: 18, fontWeight: 'bold' })
-    expect(simpleStyle).toEqual({ fontFamily: "'PingFangSC-Semibold'", fontSize: 18 })
+    expect(simpleStyle).toEqual({ fontFamily: 'PingFangSC-Semibold', fontSize: 18 })
     expect(simpleResult.children[0].props.value.textStyle).toEqual(simpleStyle)
 
-    const inheritedStyle = { fontFamily: 'PingFangSC-Semibold, sans-serif', color: '#333' }
+    const inheritedStyle = { fontFamily: 'PingFangSC-Semibold', color: '#333' }
     mockTextContext = { textStyle: inheritedStyle }
     const inlineResult = (MpxInlineText as any)({ children: 'inline' })
     expect(inlineResult.props.style).toEqual({ fontFamily: 'PingFangSC-Semibold', color: '#333', fontWeight: 'bold' })
-    expect(inheritedStyle).toEqual({ fontFamily: 'PingFangSC-Semibold, sans-serif', color: '#333' })
+    expect(inheritedStyle).toEqual({ fontFamily: 'PingFangSC-Semibold', color: '#333' })
 
     mockTextContext = { textStyle: { fontFamily: 'NumericWeight' } }
     const numericWeightResult = (MpxInlineText as any)({ children: 'numeric' })

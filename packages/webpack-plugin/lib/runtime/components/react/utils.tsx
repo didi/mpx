@@ -1498,14 +1498,7 @@ export function resolveTextLineHeightPercentStyle<T extends TextStyle | undefine
 
 export function resolveFontFamilyFallback (textStyle?: Record<string, any>) {
   const fallbackMap = global.__mpx?.config?.rnConfig?.fontFamilyFallback
-  if (!fallbackMap || typeof textStyle?.fontFamily !== 'string') return
-
-  if (!hasOwn(fallbackMap, textStyle.fontFamily)) {
-    // mpx-simple-text / mpx-simple-view 跳过了 useTransformStyle，行内 fontFamily 可能带引号或逗号；原值未命中时去引号并取首字体后再查表
-    if (!/["',]/.test(textStyle.fontFamily)) return
-    transformFontFamily(textStyle)
-    if (!hasOwn(fallbackMap, textStyle.fontFamily)) return
-  }
+  if (!fallbackMap || typeof textStyle?.fontFamily !== 'string' || !hasOwn(fallbackMap, textStyle.fontFamily)) return
   const fallback = fallbackMap[textStyle.fontFamily]
   if (!isObject(fallback) || Array.isArray(fallback)) return
 
