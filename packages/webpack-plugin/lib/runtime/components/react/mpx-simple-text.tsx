@@ -1,7 +1,7 @@
 import { Text, TextStyle, TextProps } from 'react-native'
 import { JSX, createElement, useContext, useRef } from 'react'
 import useInnerProps from './getInnerListeners'
-import { extendObject, getDefaultAllowFontScaling, wrapChildren, isStringChildren, transformBoxSizing, splitStyle, isBoxSizingAffectingStyle, resolveTextFontSizePercentStyle, resolveTextLineHeightPercentStyle } from './utils'
+import { extendObject, getDefaultAllowFontScaling, wrapChildren, isStringChildren, transformBoxSizing, splitStyle, isBoxSizingAffectingStyle, resolveTextFontSizePercentStyle, resolveTextLineHeightPercentStyle, resolveFontFamilyFallback } from './utils'
 import * as perf from '@mpxjs/perf'
 import { diffAndCloneA } from '@mpxjs/utils'
 import { TextPassThroughContext, TextPassThroughContextValue } from './context'
@@ -44,6 +44,7 @@ const SimpleText = (props: TextProps): JSX.Element => {
     ? extendObject({}, inheritedText?.textStyle, props.style, resolvedTextStyle) as TextStyle
     : undefined
   if (mergedStyle) {
+    resolveFontFamilyFallback(mergedStyle)
     resolveTextLineHeightPercentStyle(mergedStyle, inheritedText?.textStyle)
     if (hasBoxSizingAffectingStyle) transformBoxSizing(mergedStyle as Record<string, any>)
   }

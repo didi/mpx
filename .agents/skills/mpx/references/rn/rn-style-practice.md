@@ -402,12 +402,24 @@ RN 不支持 `rem` / `em`，需按原字号或设计稿基准换算。Mpx RN 以
 
 **新建和 RN 适配时，推荐优先使用 `normal` / `bold` 表达常规和加粗文字。** 存量数值字重也应按文字的强调语义优先调整为这两种值，避免不同系统、字体及小程序 / Web 间的视觉差异；仅在设计明确需要具体数值字重时保留数值。
 
+不要仅依赖 iOS 字体 PostScript 名（如 `font-family: PingFangSC-Semibold`）表达加粗：Android 默认未内置 `PingFangSC-*`，会回退为常规字重；也不要无条件在双端同时叠加 `PingFangSC-Semibold` 与 `font-weight: bold`，否则可能导致 iOS 从 Semibold（600）变成 Bold（700）。新增或局部改造代码直接写 `font-weight: bold` / `normal`；存量代码需统一兼容时，可在 Android 端通过 [`Mpx.config.rnConfig.fontFamilyFallback`](./rn-config-reference.md#布局与基础组件) 全局配置映射，避免逐处手改。
+
 ```css
 .text-normal {
   font-weight: normal;
 }
 .text-bold {
   font-weight: bold;
+}
+```
+
+```js
+// 存量代码存在 PingFangSC-Semibold 时，在 Android 端全局兜底字重
+if (__mpx_mode__ === 'android') {
+  Mpx.config.rnConfig.fontFamilyFallback = {
+    'PingFangSC-Semibold': { fontWeight: 'bold' },
+    'PingFangSC-Regular': { fontWeight: 'normal' }
+  }
 }
 ```
 

@@ -326,6 +326,8 @@ mpx.config.rnConfig = Object.assign({}, mpx.config.rnConfig, {
 
 组件上显式传入的 `allowFontScaling` 优先级高于全局配置。
 
+如需为特定字体（如 Android 默认缺少的 iOS `PingFangSC-Semibold` 等字体）配置全局兜底样式，可通过 [`mpx.config.rnConfig.fontFamilyFallback`](./application-api.md#font-family-fallback) 统一映射 `fontWeight`、`fontFamily` 等属性。
+
 ## 简写样式属性 {#shorthand-style-properties}
 
 Mpx 对通过 `class` 类定义的样式会按照 RN 的样式规则进行编译处理，其中最重要的功能是将 RN 不支持的简写属性转换成 RN 支持的多属性结构。
@@ -1295,6 +1297,7 @@ color: rgba(255, 0, 0, 0.8);
 > - RN 输出不支持通过 `@font-face` 引入字体文件；编译时会发出 warning 并移除该声明
 > - 使用自定义字体时，需先在 RN 宿主环境中安装，再通过 `font-family` 引用
 > - 遵循[文本样式继承规则](#text-style-inheritance)
+> - 若目标端（如 Android）缺少对应字体或跨端字体名不一致，可通过 [`mpx.config.rnConfig.fontFamilyFallback`](./application-api.md#font-family-fallback) 全局配置字体兜底样式
 
 ```css
 font-family: PingFangSC-Regular;
