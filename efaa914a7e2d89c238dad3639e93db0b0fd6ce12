@@ -1,0 +1,30 @@
+packages/webpack-plugin/test/runtime/react-native/use-transition-hooks.spec.ts
+  s_6b9705d0a7185b::t_d53c58926ef7a5 156,176
+  s_d7feeff8443ef1::t_bd5d052af933c6 146-155,157-175,177-191,227
+packages/webpack-plugin/lib/runtime/components/react/animationHooks/useTransitionHooks.ts
+  s_d7feeff8443ef1::t_2ca4ea9f2c9f63 173,247,251-253,257,305-308
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612152207.149",
+  "base_commit_sha": "efaa914a7e2d89c238dad3639e93db0b0fd6ce12",
+  "prompts": {},
+  "sessions": {
+    "s_6b9705d0a7185b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27879-1361-7632-889f-f278385429bc",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "huajingwen <huajingwen@didiglobal.com>"
+    },
+    "s_d7feeff8443ef1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27cbe-1e41-7ec3-864b-b95ef38ac227",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "huajingwen <huajingwen@didiglobal.com>"
+    }
+  }
+}
