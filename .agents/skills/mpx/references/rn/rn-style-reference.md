@@ -398,7 +398,22 @@ RN 仅原生支持部分 CSS 简写属性，Mpx 分别在**编译时**和**运�
 }
 ```
 
-**自动检测与 enable-var：** 框架会自动检测样式中的 CSS 变量使用。如果样式中一开始不存在变量定义或使用，但后续需要动态添加（如通过 `wx:style`），建议使用 `enable-var` 属性预先声明，以确保运行时正确处理变量。
+**自动检测与 enable-var：** 首次渲染时自动检测 CSS 变量声明和使用，`enable-var` 用于预留后续才出现的能力：
+
+| 首次配置 | 预留能力 |
+| --- | --- |
+| 未设置或 `false` | 按首次样式检测：已有 `var()` 可继续增删使用；已有 `--*` 声明可继续增删声明与使用 |
+| `"use"` | 仅预留动态使用 `var()`，适合不会新增变量声明的节点 |
+| `true` | 预留动态声明 `--*` 和使用 `var()` |
+
+仅动态使用变量时选择 `"use"`，避免预留声明能力的额外开销。例如 `useVariable` 在 `data` 中初始化为 `false`，后续切换为 `true`：
+
+```html
+<view style="--width: 100px;">
+  <view enable-var@ios|android|harmony="use"
+    wx:style="{{ useVariable ? { width: 'var(--width)' } : {} }}" />
+</view>
+```
 
 ```html
 <template>
