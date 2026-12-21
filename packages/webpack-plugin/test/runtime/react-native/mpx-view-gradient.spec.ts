@@ -151,6 +151,32 @@ describe.each(['android', 'harmony'])('%s gradient layout', (platform) => {
     act(() => renderer!.unmount())
   })
 
+  test.each([
+    [['100%', '100%'], ['center', 'center'], { left: 0, top: 0 }],
+    [['100%', '50%'], ['center', 8], { left: 0, top: 8 }],
+    [[80, '100%'], [5, 'center'], { left: 5, top: 0 }]
+  ])('renders %j at %j without a layout update when percentage offsets are on full axes', (backgroundSize, backgroundPosition, offset) => {
+    let commits = 0
+    let renderer: ReactTestRenderer
+    act(() => {
+      renderer = create(React.createElement(React.Profiler, { id: 'view', onRender: () => { commits++ } },
+        render({ backgroundSize, backgroundPosition })))
+    })
+    expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject(offset)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    expect(commits).toBe(1)
+    act(() => renderer!.unmount())
+  })
+
+  test('waits for layout to center a half-width gradient', () => {
+    let renderer: ReactTestRenderer
+    act(() => { renderer = create(render({ backgroundPosition: ['center', 'center'], backgroundSize: ['50%', '100%'] })) })
+    expect(renderer!.root.findAllByType('LinearGradient')).toHaveLength(0)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject({ left: 50, top: 0 })
+    act(() => renderer!.unmount())
+  })
+
   test('switches between fill and layout-dependent styles using the cached layout', () => {
     let renderer: ReactTestRenderer
     act(() => { renderer = create(render()) })

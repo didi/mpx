@@ -178,8 +178,10 @@ const isNeedLayout = (preImageInfo: PreImageInfo): boolean => {
   const bp = backgroundPosition
 
   if (type === 'linear') {
-    return ((__mpx_mode__ === 'ios' || (linearInfo?.direction && diagonalAngleMap[linearInfo.direction])) &&
-      !(Number.isFinite(width) && Number.isFinite(height))) || isPercent(bp[1]) || isPercent(bp[3])
+    // 百分比定位按容器与渐变的尺寸差计算，铺满的轴上偏移恒为 0。
+    if ((width !== '100%' && isPercent(bp[1])) || (height !== '100%' && isPercent(bp[3]))) return true
+    if (Number.isFinite(width) && Number.isFinite(height)) return false
+    return __mpx_mode__ === 'ios' || !!(linearInfo?.direction && diagonalAngleMap[linearInfo.direction])
   }
 
   // 含有百分号，center 需计算布局
