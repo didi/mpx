@@ -58,10 +58,12 @@ function navigateTo (options = {}) {
       eventChannel
     }
     navigationHelper.lastSuccessCallback = () => {
+      clearTimeout(timerId)
       const res = { errMsg: 'navigateTo:ok', eventChannel }
       successHandle(res, options.success, options.complete)
     }
     navigationHelper.lastFailCallback = (msg) => {
+      clearTimeout(timerId)
       const res = { errMsg: `navigateTo:fail ${msg}` }
       failHandle(res, options.fail, options.complete)
     }
@@ -80,10 +82,12 @@ function redirectTo (options = {}) {
     const basePath = getBasePath(navigation, options.url)
     const finalPath = resolvePath(path, basePath).slice(1)
     navigationHelper.lastSuccessCallback = () => {
+      clearTimeout(timerId)
       const res = { errMsg: 'redirectTo:ok' }
       successHandle(res, options.success, options.complete)
     }
     navigationHelper.lastFailCallback = (msg) => {
+      clearTimeout(timerId)
       const res = { errMsg: `redirectTo:fail ${msg}` }
       failHandle(res, options.fail, options.complete)
     }
@@ -101,10 +105,12 @@ function navigateBack (options = {}) {
     const delta = options.delta || 1
     const routeLength = navigation.getState().routes.length
     navigationHelper.lastSuccessCallback = () => {
+      clearTimeout(timerId)
       const res = { errMsg: 'navigateBack:ok' }
       successHandle(res, options.success, options.complete)
     }
     navigationHelper.lastFailCallback = (msg) => {
+      clearTimeout(timerId)
       const res = { errMsg: `navigateBack:fail ${msg}` }
       failHandle(res, options.fail, options.complete)
     }
@@ -132,10 +138,12 @@ function reLaunch (options = {}) {
     const basePath = getBasePath(navigation, options.url)
     const finalPath = resolvePath(path, basePath).slice(1)
     navigationHelper.lastSuccessCallback = () => {
+      clearTimeout(timerId)
       const res = { errMsg: 'redirectTo:ok' }
       successHandle(res, options.success, options.complete)
     }
     navigationHelper.lastFailCallback = (msg) => {
+      clearTimeout(timerId)
       const res = { errMsg: `redirectTo:fail ${msg}` }
       failHandle(res, options.fail, options.complete)
     }
