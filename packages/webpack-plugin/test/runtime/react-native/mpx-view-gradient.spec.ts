@@ -151,6 +151,18 @@ describe.each(['android', 'harmony'])('%s gradient layout', (platform) => {
     act(() => renderer!.unmount())
   })
 
+  test('reuses the cached layout when switching from a vertical gradient to a diagonal', () => {
+    let renderer: ReactTestRenderer
+    act(() => { renderer = create(render({ backgroundImage: 'linear-gradient(to top, red, blue)' })) })
+    expect(renderer!.root.findByType('LinearGradient').props.angle).toBe(0)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    act(() => renderer!.update(renderGradient(['50%', 100])))
+    expect(renderer!.root.findByType('LinearGradient').props.angle).toBeCloseTo(45)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(400, 100)))
+    expect(renderer!.root.findByType('LinearGradient').props.angle).toBeCloseTo(26.565)
+    act(() => renderer!.unmount())
+  })
+
   test.each([
     [['100%', '100%'], ['center', 'center'], { left: 0, top: 0 }],
     [['100%', '50%'], ['center', 8], { left: 0, top: 8 }],

@@ -342,37 +342,24 @@ function backgroundImage (imageProps: ImageProps, preImageInfo: PreImageInfo) {
 }
 
 // 渐变的转换
-function linearGradient (imageProps: ImageProps, preImageInfo: PreImageInfo, gradientDrawingSize: Size) {
-  const { type, linearInfo } = preImageInfo
-  const { colors = [], locations, direction = '' } = linearInfo || {}
-  const { width, height } = gradientDrawingSize || {}
-
-  if (type !== 'linear') return
-
-  // 角度计算
-  // 注意：不要用 `linearMap.get(direction) || ...`，因为 'top' 映射为 0 是 falsy 值，
-  // 会被误判为未命中并落到默认 180deg
-  let angle: number
-  if (linearMap.has(direction)) {
-    angle = linearMap.get(direction) as number
-  } else {
-    const normalized = normalizeAngle(direction)
-    angle = normalized !== undefined ? normalized : 180
-  }
-  angle = angle % 360
-
-  // 对角线角度计算
-  if (diagonalAngleMap[direction] && gradientDrawingSize && linearInfo) {
-    angle = radToAngle(diagonalAngleMap[direction](width, height)) || 180
-  }
-
-  // 赋值
+function linearGradient (imageProps: ImageProps, { linearInfo, sizeList }: PreImageInfo, layoutInfo: Size) {
+  if (!linearInfo) return
+  const { colors, locations, direction = '' } = linearInfo
   imageProps.colors = colors
   imageProps.locations = locations
-  imageProps.angle = angle
+
+  const diagonalAngle = diagonalAngleMap[direction]
+  if (diagonalAngle) {
+    const width = calcPercent(sizeList[0] as NumberVal, layoutInfo?.width)
+    const height = calcPercent(sizeList[1] as NumberVal, layoutInfo?.height)
+    imageProps.angle = radToAngle(diagonalAngle(width, height)) || 180
+  } else {
+    // 'top' 对应 0 度，不能用 || 回退到 180 度。
+    imageProps.angle = (linearMap.get(direction) ?? normalizeAngle(direction) ?? 180) % 360
+  }
 }
 
-const imageStyleToProps = (preImageInfo: PreImageInfo, imageSize: Size, gradientDrawingSize: Size, layoutInfo: Size) => {
+const imageStyleToProps = (preImageInfo: PreImageInfo, imageSize: Size, layoutInfo: Size) => {
   const { type } = preImageInfo
   const imageProps: ImageProps = {
     style: {
@@ -381,20 +368,15 @@ const imageStyleToProps = (preImageInfo: PreImageInfo, imageSize: Size, gradient
     }
   }
 
-  if (type === 'image') {
-    imageProps.resizeMode = 'stretch'
-  } else {
-    imageProps.colors = []
-  }
-
   backgroundSize(imageProps, preImageInfo, imageSize, layoutInfo)
   if (preImageInfo.backgroundPosition.length) {
     backgroundPosition(imageProps, preImageInfo, layoutInfo)
   }
   if (type === 'image') {
+    imageProps.resizeMode = 'stretch'
     backgroundImage(imageProps, preImageInfo)
   } else {
-    linearGradient(imageProps, preImageInfo, gradientDrawingSize)
+    linearGradient(imageProps, preImageInfo, layoutInfo)
   }
 
   return imageProps
@@ -686,7 +668,7 @@ function useWrapImage (imageStyle?: ExtendedViewStyle, innerStyle?: Record<strin
     [parsedImageInfo, sizeList, bgPosition]
   )
 
-  // 判断是否可挂载onLayout
+  // 始终缓存布局，只有当前样式依赖尺寸时才触发更新。
   const { needLayout, needImageSize } = checkNeedLayout(preImageInfo)
   const [, setVersion] = useState(0)
   const srcRef = useRef(src)
@@ -717,17 +699,6 @@ function useWrapImage (imageStyle?: ExtendedViewStyle, innerStyle?: Record<strin
     if (type === 'image' && src && needImageSize && !hasOwn(imageSizeRef.current, src)) Image.getSize(src, (width, height) => commitImageSize(src, width, height))
   }, [src, type, needImageSize])
 
-  const layoutInfo = layoutInfoRef.current
-  const gradientDrawingSize = type === 'linear' && ((Number.isFinite(sizeList[0]) && Number.isFinite(sizeList[1])) || layoutInfo)
-    ? {
-        width: calcPercent(sizeList[0] as NumberVal, layoutInfo?.width as number),
-        height: calcPercent(sizeList[1] as NumberVal, layoutInfo?.height as number)
-      }
-    : null
-  const imageSize = src ? imageSizeRef.current[src] : null
-  const pending = (needImageSize && !imageSize) || (needLayout && !layoutInfo)
-  const imageProps = imageStyleToProps(preImageInfo, imageSize as Size, gradientDrawingSize as Size, layoutInfo as Size)
-
   if (!type) return null
 
   const onLayout = (res: LayoutChangeEvent) => {
@@ -739,6 +710,12 @@ function useWrapImage (imageStyle?: ExtendedViewStyle, innerStyle?: Record<strin
     { style: extendObject({}, getInnerBorderRadiusStyle(innerStyle), StyleSheet.absoluteFillObject, { overflow: 'hidden' as const }) }
   )
 
+  const layoutInfo = layoutInfoRef.current
+  const imageSize = src ? imageSizeRef.current[src] : null
+  const pending = (needImageSize && !imageSize) || (needLayout && !layoutInfo)
+  if (type === 'linear' && pending) return createElement(View, backgroundProps)
+
+  const imageProps = imageStyleToProps(preImageInfo, imageSize as Size, layoutInfo as Size)
   if (type === 'image' && src) {
     // Android onLoad 返回渲染尺寸，图片真实尺寸仅通过 getSize 获取
     if (!isAndroid) {
@@ -752,7 +729,6 @@ function useWrapImage (imageStyle?: ExtendedViewStyle, innerStyle?: Record<strin
     }
   }
 
-  if (type === 'linear' && pending) return createElement(View, backgroundProps)
   return createElement(View, backgroundProps,
     type === 'linear'
       ? createElement(LinearGradient, extendObject({ useAngle: true }, imageProps as LinearImageProps))
