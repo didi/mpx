@@ -496,6 +496,19 @@ this.dynamicStyle = {
 }
 ```
 
+使用 CSS transition 时，`bindtransitionend` 不支持在过渡期间（包括延迟阶段）切换方法名，此时仅切换方法名，本次过渡结束时仍可能调用原方法，不推荐使用动态绑定。
+
+```js
+// 建议绑定 `bindtransitionend="onTransitionEnd"`，在事件触发时根据 `useB` 的最新值调用 `onEndA` 或 `onEndB`
+onTransitionEnd (event) {
+  if (this.useB) {
+    this.onEndB(event)
+  } else {
+    this.onEndA(event)
+  }
+}
+```
+
 ### 背景图支持
 
 Mpx 在 RN 平台支持 CSS 背景图及渐变背景，框架会自动处理样式转换。
