@@ -209,7 +209,7 @@ describe.each(['android', 'harmony'])('%s gradient layout', (platform) => {
 })
 
 describe('iOS gradient visibility restoration', () => {
-  test('waits for layout then keeps the gradient mounted with zero or percentage dimensions', () => {
+  test.each(['width', 'height'])('keeps the gradient mounted when %s changes between zero and subpixel sizes', (axis) => {
     let renderer: ReactTestRenderer
     act(() => {
       renderer = create(React.createElement(MpxView, {
@@ -218,9 +218,10 @@ describe('iOS gradient visibility restoration', () => {
       }))
     })
     expect(renderer!.root.findAllByType('LinearGradient')).toHaveLength(0)
-    ;[0, 98, 0, 98].forEach(height => {
-      act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(98, height)))
-      if (height) {
+    ;[0, 98, 0, 1 / 3, 0, 98].forEach(size => {
+      const event = axis === 'width' ? layoutEvent(size, 98) : layoutEvent(98, size)
+      act(() => renderer!.root.findAllByType('View')[1].props.onLayout(event))
+      if (size) {
         expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject({ width: '100%', height: '100%' })
       } else {
         expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject({ width: 0, height: 0 })

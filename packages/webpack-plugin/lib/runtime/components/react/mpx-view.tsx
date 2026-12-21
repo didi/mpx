@@ -690,7 +690,12 @@ function useWrapImage (imageStyle?: ExtendedViewStyle, innerStyle?: Record<strin
   const commitLayout = (width: number, height: number) => {
     if (!(Number.isFinite(width) && width >= 0 && Number.isFinite(height) && height >= 0)) return
     const current = layoutInfoRef.current
-    if (current && Math.abs(current.width - width) < 0.5 && Math.abs(current.height - height) < 0.5) return
+    if (current && Math.abs(current.width - width) < 0.5 && Math.abs(current.height - height) < 0.5) {
+      // iOS 渐变在零尺寸和百分比尺寸之间切换时，不能忽略小于 0.5 的变化。
+      const zeroSizeChanged = __mpx_mode__ === 'ios' && type === 'linear' &&
+        (!current.width || !current.height) !== (!width || !height)
+      if (!zeroSizeChanged) return
+    }
     layoutInfoRef.current = { width, height }
     if (needLayoutRef.current && (!needImageSizeRef.current || (!!srcRef.current && hasOwn(imageSizeRef.current, srcRef.current)))) setVersion(version => version + 1)
   }
