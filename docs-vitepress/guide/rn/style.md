@@ -1761,6 +1761,30 @@ transition-delay: 2s, 4ms;
 
 - CSS transition 结束或 wx.createAnimation 结束一个阶段时触发
 - 不属于冒泡事件，需要绑定在真正发生了动画的节点上才会生效
+- RN 端使用 CSS transition 时，`bindtransitionend` 不支持动态绑定。过渡期间切换方法名，结束时仍可能调用原方法
+
+推荐固定绑定 `onTransitionEnd`，在事件触发时读取 `useB` 的最新值，决定调用哪个方法。
+
+```html
+<!-- 不支持动态绑定方法名 -->
+<view style="transition: opacity 300ms linear; opacity: {{opacity}}"
+      bindtransitionend="{{useB ? 'onEndB' : 'onEndA'}}" />
+
+<!-- 推荐固定绑定方法名 -->
+<view style="transition: opacity 300ms linear; opacity: {{opacity}}"
+      bindtransitionend="onTransitionEnd" />
+```
+
+```js
+// 在组件的 methods 中添加，复用已有的 onEndA 和 onEndB
+onTransitionEnd (event) {
+  if (this.useB) {
+    this.onEndB(event)
+  } else {
+    this.onEndA(event)
+  }
+}
+```
 
 #### animationstart
 

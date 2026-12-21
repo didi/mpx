@@ -80,7 +80,7 @@ CSS transition 的过渡属性列表须保持稳定。时长、延迟和缓动�
 
 | 事件名           | 说明                |
 | ----------------| ------------------ |
-| transitionend| 动画结束时触发,`event.detail = { elapsedTime, finished, current }`     |
+| transitionend | 动画结束时触发，`event.detail = { elapsedTime, finished, current }`。使用 CSS transition 时，`bindtransitionend` 不支持动态绑定，见[固定回调示例](./style.md#transitionend)。 |
 
 
 > [!tip] 注意
