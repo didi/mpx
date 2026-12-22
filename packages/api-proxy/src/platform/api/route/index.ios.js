@@ -32,6 +32,9 @@ function isLock (navigationHelper, type, options) {
   return false
 }
 
+global.__navigationHelper = global.__navigationHelper || {}
+global.__navigationHelper.canNavigate = canNavigate
+
 function navigateTo (options = {}) {
   const navigationHelper = global.__navigationHelper
   if (isLock(navigationHelper, 'navigateTo', options)) {

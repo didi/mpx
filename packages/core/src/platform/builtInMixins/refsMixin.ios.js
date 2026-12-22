@@ -1,5 +1,4 @@
 import { BEFORECREATE } from '../../core/innerLifecycle'
-import { createSelectorQuery } from '@mpxjs/api-proxy'
 
 export default function getRefsMixin () {
   return {
@@ -21,6 +20,7 @@ export default function getRefsMixin () {
               if (type === 'component') {
                 return all ? target.selectAllComponents(key) : target.selectComponent(key)
               } else {
+                const { createSelectorQuery } = require('@mpxjs/api-proxy')
                 return createSelectorQuery().in(target).select(key, all)
               }
             }
