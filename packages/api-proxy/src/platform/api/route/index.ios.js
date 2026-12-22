@@ -38,8 +38,8 @@ function canNavigate (navigation, navigationHelper, type, options) {
   return true
 }
 
-if (!global.__navigationHelper) require('@mpxjs/core')
-if (global.__navigationHelper) global.__navigationHelper.canNavigate = canNavigate
+global.__navigationHelper = global.__navigationHelper || {}
+global.__navigationHelper.canNavigate = canNavigate
 
 function navigateTo (options = {}) {
   const navigationHelper = global.__navigationHelper
