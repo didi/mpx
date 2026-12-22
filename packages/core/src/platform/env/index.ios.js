@@ -14,8 +14,7 @@ export function init (Mpx) {
     rejection: [],
     lazyLoad: []
   }
-  // 保留 api-proxy 在 core 初始化前注册的路由方法。
-  global.__navigationHelper = Object.assign(global.__navigationHelper || {}, navigationHelper)
+  global.__navigationHelper = navigationHelper
   if (global.i18n) {
     Mpx.i18n = createI18n(global.i18n)
   }
