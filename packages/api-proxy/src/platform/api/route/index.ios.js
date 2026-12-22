@@ -38,6 +38,20 @@ function isLock (navigationHelper, type, options) {
   return false
 }
 
+function registerRouteLock () {
+  const navigationHelper = global.__navigationHelper
+  if (navigationHelper) {
+    navigationHelper.checkRouteLock = isLock
+  }
+}
+
+// core 初始化时可能先加载 api-proxy，此时 __navigationHelper 尚未创建。
+if (global.__navigationHelper) {
+  registerRouteLock()
+} else {
+  nextTick(registerRouteLock)
+}
+
 function navigateTo (options = {}) {
   const navigationHelper = global.__navigationHelper
   if (isLock(navigationHelper, 'navigateTo', options)) {
@@ -58,12 +72,10 @@ function navigateTo (options = {}) {
       eventChannel
     }
     navigationHelper.lastSuccessCallback = () => {
-      clearTimeout(timerId)
       const res = { errMsg: 'navigateTo:ok', eventChannel }
       successHandle(res, options.success, options.complete)
     }
     navigationHelper.lastFailCallback = (msg) => {
-      clearTimeout(timerId)
       const res = { errMsg: `navigateTo:fail ${msg}` }
       failHandle(res, options.fail, options.complete)
     }
@@ -82,12 +94,10 @@ function redirectTo (options = {}) {
     const basePath = getBasePath(navigation, options.url)
     const finalPath = resolvePath(path, basePath).slice(1)
     navigationHelper.lastSuccessCallback = () => {
-      clearTimeout(timerId)
       const res = { errMsg: 'redirectTo:ok' }
       successHandle(res, options.success, options.complete)
     }
     navigationHelper.lastFailCallback = (msg) => {
-      clearTimeout(timerId)
       const res = { errMsg: `redirectTo:fail ${msg}` }
       failHandle(res, options.fail, options.complete)
     }
@@ -105,12 +115,10 @@ function navigateBack (options = {}) {
     const delta = options.delta || 1
     const routeLength = navigation.getState().routes.length
     navigationHelper.lastSuccessCallback = () => {
-      clearTimeout(timerId)
       const res = { errMsg: 'navigateBack:ok' }
       successHandle(res, options.success, options.complete)
     }
     navigationHelper.lastFailCallback = (msg) => {
-      clearTimeout(timerId)
       const res = { errMsg: `navigateBack:fail ${msg}` }
       failHandle(res, options.fail, options.complete)
     }
@@ -138,12 +146,10 @@ function reLaunch (options = {}) {
     const basePath = getBasePath(navigation, options.url)
     const finalPath = resolvePath(path, basePath).slice(1)
     navigationHelper.lastSuccessCallback = () => {
-      clearTimeout(timerId)
       const res = { errMsg: 'redirectTo:ok' }
       successHandle(res, options.success, options.complete)
     }
     navigationHelper.lastFailCallback = (msg) => {
-      clearTimeout(timerId)
       const res = { errMsg: `redirectTo:fail ${msg}` }
       failHandle(res, options.fail, options.complete)
     }
