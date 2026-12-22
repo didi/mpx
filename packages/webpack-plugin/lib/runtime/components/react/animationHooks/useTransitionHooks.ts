@@ -98,6 +98,7 @@ function parseTransitionSingleProp (vals: string[], property: string) {
 // transition 解析
 function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
   let transitionData: AnimationDataType[] = []
+  let propertyCount = 0
   Object.entries(originalStyle).filter(arr => arr[0].includes('transition')).forEach(([prop, value]) => {
     if (value === undefined || value === null) return
     if (prop === 'transition') {
@@ -106,7 +107,8 @@ function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
           return Object.assign(map, subItem)
         }, {} as AnimationDataType)
       })
-      // console.log(`parseTransitionStyle ${prop}=${value}  formatVal=`, vals)
+      // 简写按索引合并，仅在提供了新的属性时扩展已有属性列表。
+      if (vals.length > propertyCount && vals.some(item => item.property)) propertyCount = vals.length
       if (transitionData.length) {
         transitionData = (vals.length > transitionData.length ? vals : transitionData).map((transitionItem, i) => {
           const valItem = vals[i] || {}
@@ -124,6 +126,7 @@ function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
       // transitionDuration transitionDelay 支持 0
       const isZeroTime = value === 0 && (prop === 'transitionDuration' || prop === 'transitionDelay')
       const vals = parseTransitionSingleProp(isZeroTime ? ['0s'] : parseValues(value, ','), prop)
+      if (prop === 'transitionProperty' && vals.length) propertyCount = vals.length
       // console.log(`parseTransitionStyle ${prop}=${value}  formatVal=`, vals)
       // formatVal [{"property": "transform"}, {"property": "marginLeft"}]
       if (transitionData.length) {
@@ -142,7 +145,8 @@ function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
       // transitionData.push(...vals)
     }
   })
-  // console.log(`parseTransitionStyle transitionData=`, transitionData)
+  // 合并时会复用末项，截断多余的时序，避免覆盖最后一个属性。
+  if (transitionData.length > propertyCount) transitionData.length = propertyCount
   // 从style 中解析的动画数据，结构如下：
   // transitionMap= {"marginLeft": {"delay": 0, "duration": 3000, "easing": []}, "transform": {"delay": 0, "duration": 3000, "easing": []}}
   const transitionMap = transitionData.reduce((acc, cur) => {

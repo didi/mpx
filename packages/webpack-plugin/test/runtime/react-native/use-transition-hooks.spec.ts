@@ -31,7 +31,7 @@ jest.mock('@mpxjs/utils', () => Object.assign({}, jest.requireActual('@mpxjs/uti
 
 jest.mock('../../../lib/runtime/components/react/utils', () => ({
   // 本组只使用简单 transition 声明，不测试括号内分隔符解析。
-  parseValues: (value: string, separator = ' ') => value.split(separator).map(item => item.trim()),
+  parseValues: (value: string, separator = ' ') => value === '' ? [] : value.split(separator).map(item => item.trim()),
   useRunOnJSCallback: (ref: { current: Record<string, (...args: any[]) => void> }) => {
     return (name: string, ...args: any[]) => ref.current[name](...args)
   }
@@ -331,5 +331,48 @@ describe('transition transform 属性追踪', () => {
     expect((withTiming as jest.Mock).mock.calls.some(([value]) => value === 500)).toBe(false)
     expect(warn).not.toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
+  })
+})
+
+describe('过渡时序列表按属性数量截断', () => {
+  test.each([
+    { transitionProperty: 'opacity', transitionDuration: '300ms, 0s' },
+    { transitionDuration: '300ms, 0s', transitionProperty: 'opacity' },
+    { transition: 'opacity 100ms linear', transitionDuration: '300ms, 0s' },
+    { transition: 'opacity 300ms linear', transitionProperty: '' },
+    { transitionProperty: 'width, opacity', transitionDuration: '1s, 300ms, 0s' },
+    { transitionProperty: 'unknown, opacity', transitionDuration: '1s, 300ms, 0s' },
+    { transition: '300ms linear, 0s', transitionProperty: 'opacity' }
+  ])('保留有效的过渡时长 %p', style => {
+    renderStyle(Object.assign({ opacity: 1 }, style))
+    renderStyle(Object.assign({ opacity: 0 }, style))
+    expect(withTiming).toHaveBeenCalledTimes(1)
+    expect(withTiming).toHaveBeenCalledWith(0, expect.objectContaining({ duration: 300 }))
+  })
+
+  test.each([
+    { transitionProperty: 'opacity', transitionDuration: '0s, 300ms' },
+    { transitionProperty: 'opacity, opacity', transitionDuration: '300ms, 0s' },
+    { transition: 'opacity 300ms, opacity 0s' }
+  ])('保留有效的零时长和重复声明 %p', style => {
+    renderStyle(Object.assign({ opacity: 1 }, style))
+    expect(renderStyle(Object.assign({ opacity: 0 }, style)).opacity).toBe(0)
+    expect(withTiming).not.toHaveBeenCalled()
+  })
+
+  test('动态追加多余的时长、延迟后仅应用首个配置', () => {
+    const transitionProperty = 'opacity'
+    renderStyle({ transitionProperty, transitionDuration: '100ms', opacity: 1 })
+    renderStyle({ transitionProperty, transitionDuration: '300ms, 0s', transitionDelay: '50ms, 200ms', opacity: 0 })
+    expect(withTiming).toHaveBeenCalledWith(0, expect.objectContaining({ duration: 300 }))
+    expect(withDelay).toHaveBeenCalledWith(50, 0)
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  test('简写按索引合并时保留已声明的其他属性', () => {
+    const style = { transitionProperty: 'opacity, width', transitionDuration: '200ms, 300ms, 0s', transition: 'opacity 100ms' }
+    renderStyle(Object.assign({ width: 10 }, style))
+    renderStyle(Object.assign({ width: 70 }, style))
+    expect(withTiming).toHaveBeenCalledWith(70, expect.objectContaining({ duration: 300 }))
   })
 })
