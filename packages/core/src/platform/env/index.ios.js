@@ -14,7 +14,10 @@ export function init (Mpx) {
     rejection: [],
     lazyLoad: []
   }
-  global.__navigationHelper = navigationHelper
+  // 按需引入路由 API 时，api-proxy 可能先于 core 注册 canNavigate。
+  global.__navigationHelper = Object.assign({}, navigationHelper, {
+    canNavigate: global.__navigationHelper?.canNavigate
+  })
   if (global.i18n) {
     Mpx.i18n = createI18n(global.i18n)
   }

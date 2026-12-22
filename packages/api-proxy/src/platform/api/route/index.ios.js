@@ -38,19 +38,8 @@ function canNavigate (navigation, navigationHelper, type, options) {
   return true
 }
 
-function registerCanNavigate () {
-  const navigationHelper = global.__navigationHelper
-  if (navigationHelper) {
-    navigationHelper.canNavigate = canNavigate
-  }
-}
-
-// core 初始化时可能先加载 api-proxy，此时 __navigationHelper 尚未创建。
-if (global.__navigationHelper) {
-  registerCanNavigate()
-} else {
-  Promise.resolve().then(registerCanNavigate)
-}
+global.__navigationHelper = global.__navigationHelper || {}
+global.__navigationHelper.canNavigate = canNavigate
 
 function navigateTo (options = {}) {
   const navigationHelper = global.__navigationHelper
