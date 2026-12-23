@@ -11,7 +11,9 @@ jest.mock('react-native', () => {
   }
   return {
     Text: 'Text',
+    TextInput: 'TextInput',
     View: 'View',
+    PixelRatio: { getFontScale: () => 1, get: () => 2 },
     DeviceEventEmitter: emitter,
     NativeEventEmitter: jest.fn(() => emitter),
     StyleSheet: {
@@ -62,6 +64,10 @@ import MpxText from '../../../lib/runtime/components/react/mpx-text'
 import MpxSimpleText from '../../../lib/runtime/components/react/mpx-simple-text'
 // eslint-disable-next-line import/first
 import MpxInlineText from '../../../lib/runtime/components/react/mpx-inline-text'
+// eslint-disable-next-line import/first
+import MpxInput from '../../../lib/runtime/components/react/mpx-input'
+// eslint-disable-next-line import/first
+import MpxTextarea from '../../../lib/runtime/components/react/mpx-textarea'
 
 ;(useContext as jest.Mock).mockImplementation((ctx: any) => (
   ctx === TextPassThroughContext ? mockTextContext : null
@@ -220,5 +226,50 @@ describe('fontFamilyFallback', () => {
     mockTextContext = { fontFamily: 'NumericWeight' }
     const numericWeightResult = (MpxInlineText as any)({ children: 'numeric' })
     expect(numericWeightResult.props.style).toEqual({ fontFamily: 'NumericWeight', fontWeight: '600' })
+  })
+
+  describe.each([
+    { name: 'MpxInput', Component: MpxInput, defaults: { padding: 0, backgroundColor: '#fff' } },
+    { name: 'MpxTextarea', Component: MpxTextarea, defaults: { width: 300, height: 150 } }
+  ])('$name', ({ Component, defaults }) => {
+    const fontFamily = 'PingFangSC-Semibold'
+
+    function renderStyle (style?: TextStyle) {
+      const element = (Component as any)({ style }, null)
+      const input = Component === MpxTextarea ? element.type(element.props, null) : element
+      return input.props.style
+    }
+
+    test('applies the local font fallback without changing props or overriding built-in styles', () => {
+      setFallbackConfig({
+        [fontFamily]: { fontWeight: 'bold', padding: 8, backgroundColor: 'red', width: 100, height: 50 }
+      })
+      const style = { fontFamily }
+      const result = renderStyle(style)
+      expect(result).toMatchObject({ fontFamily, fontWeight: 'bold' })
+      expect(result).toMatchObject(defaults)
+      expect(style).toStrictEqual({ fontFamily })
+    })
+
+    test('stringifies the fallback weight for an inherited family without mutating context', () => {
+      setFallbackConfig({ [fontFamily]: { fontWeight: 600 } })
+      const inheritedStyle = { fontFamily }
+      mockTextContext = inheritedStyle
+      expect(renderStyle()).toMatchObject({ fontFamily, fontWeight: '600' })
+      expect(inheritedStyle).toStrictEqual({ fontFamily })
+    })
+
+    test('preserves explicit local and inherited weights', () => {
+      setFallbackConfig({ [fontFamily]: { fontWeight: 'bold' } })
+      expect(renderStyle({ fontFamily, fontWeight: 'normal' }).fontWeight).toBe('normal')
+      mockTextContext = { fontFamily, fontWeight: 'normal' }
+      expect(renderStyle().fontWeight).toBe('normal')
+    })
+  })
+
+  test('MpxInput resolves percentage line height against the fallback font size', () => {
+    setFallbackConfig({ Large: { fontSize: 24 } })
+    const input = (MpxInput as any)({ style: { fontFamily: 'Large', lineHeight: '150%' } }, null)
+    expect(input.props.style).toMatchObject({ fontSize: 24, lineHeight: 36 })
   })
 })
