@@ -9,6 +9,7 @@ const RecordResourceMapDependency = require('../dependencies/RecordResourceMapDe
 const parseRequest = require('../utils/parse-request')
 const toPosix = require('../utils/to-posix')
 const fixRelative = require('../utils/fix-relative')
+const shortestOutputReference = require('../utils/shortest-output-reference')
 const addQuery = require('../utils/add-query')
 const config = require('../config')
 
@@ -41,13 +42,17 @@ module.exports.pitch = function (remainingRequest) {
   }
   const packageRoot = queryObj.packageRoot || ''
   const ext = config[mode].wxs.ext
-  const filename = toPosix(path.join(packageRoot, getOutputPath(resourcePath, ext.slice(1), { ext })))
+  const filename = toPosix(path.join(packageRoot, getOutputPath(resourcePath, ext.slice(1), { ext, packageRoot })))
   this._module.addPresentationalDependency(new RecordResourceMapDependency(resourcePath, 'staticResource', filename, packageRoot))
 
   const callback = (err) => {
     if (err) return nativeCallback(err)
     let relativePath = toPosix(path.relative(issuerDir, filename))
     relativePath = fixRelative(relativePath, mode)
+    if (mpx.optimizeOutputPaths && !mpx.isPluginMode && this._compilation.outputOptions.publicPath === '/' &&
+      (issuerQueryObj.packageRoot || '') === packageRoot) {
+      relativePath = shortestOutputReference(issuerName, filename, relativePath, { bare: true })
+    }
     nativeCallback(null, `module.exports = ${JSON.stringify(relativePath)};`)
   }
 

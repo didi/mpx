@@ -1347,6 +1347,8 @@ module.exports = defineConfig({
 
 开启后可优化编译配置减少构建产物体积
 
+微信生产构建启用此选项时，使用默认生成路径的组件、独立样式、WXS、外部 WXML 模板和 `require.async` 入口分别使用 `c`、`s`、`w`、`t` 和 `e` 短目录。主包和各分包的实际输出目录各自分配短名，编译器从微信支持的路径写法中选用较短的引用。映射保存在 webpack 项目目录下的 `.cache/mpx-component-paths-v2`，保留该目录可在后续构建中复用已分配的短路径。
+
 ```js
 // vue.config.js
 module.exports = defineConfig({
