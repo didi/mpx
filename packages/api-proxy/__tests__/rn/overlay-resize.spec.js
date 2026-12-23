@@ -111,6 +111,7 @@ describe('visible RN overlays resize in place', () => {
   })
 
   afterEach(() => {
+    act(() => hideToast())
     act(() => mockRenderers.forEach(renderer => renderer.unmount()))
     mockRenderers.clear()
     jest.clearAllTimers()
@@ -204,6 +205,65 @@ describe('visible RN overlays resize in place', () => {
     expectParentLayout(renderer)
     expect(stylesIn(renderer)).toContainEqual({ marginTop: 144 })
     expect(portal.add).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['hideToast', hideToast],
+    ['hideLoading', hideLoading]
+  ])('lets another page dismiss a loading with %s', (name, hide) => {
+    const { key } = showAndMount(showLoading, { title: 'Loading' })
+    mockPageId++
+    act(() => hide())
+    expect(mockRenderers.has(key)).toBe(false)
+    expect(global.__mpxWindowResizeHandler).toBeUndefined()
+  })
+
+  it.each([
+    ['showToast', showToast],
+    ['showLoading', showLoading]
+  ])('%s on another page replaces the previous loading', (name, show) => {
+    const first = showAndMount(showLoading, { title: 'Old' })
+    mockPageId++
+    const second = showAndMount(show, { title: 'New' })
+    expect(mockRenderers.has(first.key)).toBe(false)
+    expect(mockRenderers.has(second.key)).toBe(true)
+    expect(portal.add).toHaveBeenLastCalledWith(second.element, mockPageId)
+  })
+
+  it('cancels the previous page toast timer when showing a new loading', () => {
+    const first = showAndMount(showToast, { title: 'Old', duration: 10 })
+    mockPageId++
+    const second = showAndMount(showLoading, { title: 'New' })
+    expect(mockRenderers.has(first.key)).toBe(false)
+    act(() => jest.advanceTimersByTime(10))
+    expect(portal.remove).toHaveBeenCalledTimes(1)
+    expect(mockRenderers.has(second.key)).toBe(true)
+  })
+
+  it('replaces the previous page toast and uses the new toast duration', () => {
+    const first = showAndMount(showToast, { title: 'Old', duration: 10 })
+    mockPageId++
+    const second = showAndMount(showToast, { title: 'New', duration: 30 })
+    expect(mockRenderers.has(first.key)).toBe(false)
+    act(() => jest.advanceTimersByTime(10))
+    expect(mockRenderers.has(second.key)).toBe(true)
+    act(() => jest.advanceTimersByTime(20))
+    expect(mockRenderers.has(second.key)).toBe(false)
+  })
+
+  it('honors noConflict when hiding toast and loading across pages', () => {
+    const first = showAndMount(showLoading, { title: 'Loading' })
+    mockPageId++
+    act(() => hideToast({ noConflict: true }))
+    expect(mockRenderers.has(first.key)).toBe(true)
+    act(() => hideLoading({ noConflict: true }))
+    expect(mockRenderers.has(first.key)).toBe(false)
+    const second = showAndMount(showToast, { title: 'Toast' })
+    mockPageId--
+    act(() => hideLoading({ noConflict: true }))
+    expect(mockRenderers.has(second.key)).toBe(true)
+    act(() => hideToast({ noConflict: true }))
+    expect(mockRenderers.has(second.key)).toBe(false)
   })
 
   it('keeps the original Toast expiry time after rotation', async () => {
