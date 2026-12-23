@@ -8,11 +8,9 @@ import { Text, TextStyle, TextProps } from 'react-native'
 import { useRef, forwardRef, ReactNode, JSX, createElement, Children, useContext } from 'react'
 import Portal from './mpx-portal'
 import useInnerProps from './getInnerListeners'
-import useNodesRef, { HandlerRef } from './useNodesRef' // 引入辅助函数
-import { useTransformStyle, wrapChildren, extendObject, getDefaultAllowFontScaling, isStringChildren, splitStyle, resolveTextFontSizePercentStyle, resolveTextLineHeightPercentStyle, resolveFontFamilyFallback } from './utils'
+import { useTransformStyle, wrapChildren, useMergedTextStyle, extendObject, getDefaultAllowFontScaling, isStringChildren, splitStyle, resolveTextFontSizePercentStyle, resolveFontFamilyFallback, resolveTextLineHeightPercentStyle, useNodesRef, HandlerRef } from './utils'
 import * as perf from '@mpxjs/perf'
-import { diffAndCloneA } from '@mpxjs/utils'
-import { TextPassThroughContext, TextPassThroughContextValue } from './context'
+import { TextPassThroughContext } from './context'
 
 const decodeMap = {
   '&lt;': '<',
@@ -96,32 +94,19 @@ const _Text = forwardRef<HandlerRef<Text, _TextProps>, _TextProps>((props, ref):
     children = props.children
     isStringOnly = isStringChildren(children)
   }
-  const inheritedText = useContext(TextPassThroughContext)
-  const resolvedNormalStyle = resolveTextFontSizePercentStyle(normalStyle, inheritedText?.textStyle)
+  const inheritedStyle = useContext(TextPassThroughContext)
+  const resolvedNormalStyle = resolveTextFontSizePercentStyle(normalStyle, inheritedStyle)
   const childTextStyle = !isStringOnly ? (splitStyle(resolvedNormalStyle).textStyle as TextStyle | undefined) : undefined
-  const textPassThroughRef = useRef<TextPassThroughContextValue | null>(null)
-  let textPassThrough: TextPassThroughContextValue | null = null
-  if (childTextStyle) {
-    const nextTextPassThrough = {
-      textStyle: extendObject({}, inheritedText?.textStyle, childTextStyle)
-    }
-    if (diffAndCloneA(textPassThroughRef.current, nextTextPassThrough).diff) {
-      textPassThroughRef.current = nextTextPassThrough
-    }
-    textPassThrough = textPassThroughRef.current
-  }
+  const textPassThrough = useMergedTextStyle(inheritedStyle, childTextStyle)
 
-  const mergedProps = inheritedText?.pendingTextProps
-    ? extendObject({}, inheritedText.pendingTextProps, props)
-    : props
-  const finalStyle = inheritedText?.textStyle
-    ? extendObject({}, inheritedText.textStyle, resolvedNormalStyle)
+  const finalStyle = inheritedStyle
+    ? extendObject({}, inheritedStyle, resolvedNormalStyle)
     : resolvedNormalStyle
   resolveFontFamilyFallback(finalStyle)
-  resolveTextLineHeightPercentStyle(finalStyle, inheritedText?.textStyle)
+  resolveTextLineHeightPercentStyle(finalStyle, inheritedStyle)
 
   const nodeRef = useRef(null)
-  useNodesRef<Text, _TextProps>(mergedProps, ref, nodeRef, {
+  useNodesRef<Text, _TextProps>(props, ref, nodeRef, {
     style: finalStyle
   })
   if (__mpx_perf_framework__) perf.scopeEnd(idStyle)
@@ -132,7 +117,7 @@ const _Text = forwardRef<HandlerRef<Text, _TextProps>, _TextProps>((props, ref):
   const innerProps = useInnerProps(
     extendObject(
       {},
-      mergedProps,
+      props,
       {
         ref: nodeRef,
         style: finalStyle,

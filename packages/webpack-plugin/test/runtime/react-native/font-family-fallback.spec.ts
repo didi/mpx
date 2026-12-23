@@ -1,6 +1,8 @@
 /// <reference types="jest" />
 
-let mockTextContext: any
+import type { TextStyle } from 'react-native'
+
+let mockTextContext: TextStyle | null
 
 jest.mock('react-native', () => {
   const emitter = {
@@ -156,7 +158,7 @@ describe('fontFamilyFallback', () => {
       fontSize: 16,
       fontWeight: 'bold'
     })
-    expect(provider.props.value.textStyle).toEqual({
+    expect(provider.props.value).toEqual({
       fontFamily: 'PingFangSC-Semibold',
       fontSize: 16
     })
@@ -172,7 +174,7 @@ describe('fontFamilyFallback', () => {
       fontWeight: 'normal'
     })
 
-    mockTextContext = { textStyle: { fontFamily: 'PingFangSC-Semibold', fontWeight: 'normal' } }
+    mockTextContext = { fontFamily: 'PingFangSC-Semibold', fontWeight: 'normal' }
     const inheritedWeightResult = (MpxText as any)({ children: 'inherited' }, null)
     expect(inheritedWeightResult.props.style).toEqual({
       fontFamily: 'PingFangSC-Semibold',
@@ -189,7 +191,7 @@ describe('fontFamilyFallback', () => {
     expect(parent.props.style.fontSize).toBe(32)
 
     mockTextContext = parent.children[0].props.value
-    expect(mockTextContext.textStyle).toStrictEqual({ fontFamily: 'Large' })
+    expect(mockTextContext).toStrictEqual({ fontFamily: 'Large' })
     const child = (MpxText as any)({ style: { fontSize: '50%' }, children: 'child' }, null)
     expect(child.props.style).toEqual({ fontFamily: 'Large', fontSize: 8, fontWeight: 'bold' })
   })
@@ -207,15 +209,15 @@ describe('fontFamilyFallback', () => {
     })
     expect(simpleResult.props.style).toEqual({ fontFamily: 'PingFangSC-Semibold', fontSize: 18, fontWeight: 'bold' })
     expect(simpleStyle).toEqual({ fontFamily: 'PingFangSC-Semibold', fontSize: 18 })
-    expect(simpleResult.children[0].props.value.textStyle).toEqual(simpleStyle)
+    expect(simpleResult.children[0].props.value).toEqual(simpleStyle)
 
     const inheritedStyle = { fontFamily: 'PingFangSC-Semibold', color: '#333' }
-    mockTextContext = { textStyle: inheritedStyle }
+    mockTextContext = inheritedStyle
     const inlineResult = (MpxInlineText as any)({ children: 'inline' })
     expect(inlineResult.props.style).toEqual({ fontFamily: 'PingFangSC-Semibold', color: '#333', fontWeight: 'bold' })
     expect(inheritedStyle).toEqual({ fontFamily: 'PingFangSC-Semibold', color: '#333' })
 
-    mockTextContext = { textStyle: { fontFamily: 'NumericWeight' } }
+    mockTextContext = { fontFamily: 'NumericWeight' }
     const numericWeightResult = (MpxInlineText as any)({ children: 'numeric' })
     expect(numericWeightResult.props.style).toEqual({ fontFamily: 'NumericWeight', fontWeight: '600' })
   })

@@ -212,7 +212,7 @@ mpx.config.rnConfig = Object.assign({}, mpx.config.rnConfig, {
 
 1.  **原生支持（基于父节点宽高）**： `width`、`height`、`left`、`right`、`top`、`bottom`、`margin`、`padding` 等属性。
 
-2.  **文本字号相关百分比**：`font-size` 百分比在文本样式透传阶段解析，基准优先使用继承文本样式中的 `font-size`，若不存在则使用默认字号 `16`；`line-height` 百分比和 unit-less 倍率会保留到最终 `text` 节点消费阶段，按该节点合并后的 `font-size` 解析。
+2.  **文本字号相关百分比**：`font-size` 百分比在文本样式透传阶段解析，基准优先使用继承文本样式中的 `font-size`，若不存在则使用默认字号 `16`；`line-height` 百分比和无单位倍率按各个 `text`、`input`、`textarea` 的最终字号计算。
 
     ```html
     <view style="font-size: 16px;">
@@ -222,7 +222,7 @@ mpx.config.rnConfig = Object.assign({}, mpx.config.rnConfig, {
 
 3.  **基于自身宽高计算**： `translateX`、`translateY`、`border-radius` 的百分比都是根据自身宽高来计算的（首次渲染不展示，在 `onLayout` 后计算生效）。其中 `translateX` / `translateY` 的百分比计算依赖 class 样式的编译转换；内联 `style` 中的字符串 transform 不会触发该计算。
 
-4.  **calc() 函数内的百分比**：在 `calc()` 函数表达式内使用百分比时，需要开发者设置 `parent-width` 或 `parent-height` 属性。
+4.  **calc() 函数内的百分比**：宽高和定位属性的 `calc()` 使用百分比时，按计算方向设置 `parent-width` 或 `parent-height`。`font-size` 和 `line-height` 可直接使用百分比，不支持在这两个属性的 `calc()` 中使用百分比。
 
 ## 样式引入与作用范围
 
@@ -276,24 +276,24 @@ Mpx 框架抹平了平台差异，使 `view` 等容器节点可以直接包裹�
 
 **继承规则：**
 
-1.  **容器 -> text 继承**：容器节点上的文本样式会透传到其 Mpx 子树中的 `text` 节点，中间存在非 text 的 Mpx 组件时不会中断。
+1.  **容器文本样式继承**。`view`、`checkbox-group`、`radio-group`、`movable-area` 等容器的文字样式会传给子树中的 `text`、`input` 和 `textarea`。中间的非文本组件不会中断继承，子节点同名样式优先。
 2.  **text 嵌套继承**：父级 `text` 节点的文本样式可以被嵌套的子 `text` 节点继承。
 3.  **自动包裹**：`view` 节点直接包裹裸文本时，Mpx 编译时会自动添加 `text` 节点包裹文本。
 
 **文本样式透传范围：**
 
-- Mpx 会从容器的样式中拆分文本样式并透传到子树中的 `text` 节点，包括：`color`、`font*`、`text*`、`letterSpacing`、`lineHeight`、`includeFontPadding`、`writingDirection`
+- Mpx 会从容器的样式中拆分文本样式并透传到子树中的文本和输入组件，包括：`color`、`font*`、`text*`、`letterSpacing`、`lineHeight`、`includeFontPadding`、`writingDirection`
 - 透传给 `text` 的祖先文本样式已经在祖先节点处理完成，不会在子 `text` 节点重复执行 CSS 变量、`calc()`、`font` 简写等运行时转换；但相对 `lineHeight` 会保留到最终文本节点，按该节点合并后的 `fontSize` 计算。
 
 **文本属性迁移：**
 
-- `numberOfLines`、`ellipsizeMode` 不是继承属性，只是 RN 适配中的迁移属性。
-- Mpx 会将容器上的 `numberOfLines`、`ellipsizeMode` 迁移到最近的 `text` 节点；被该 `text` 消费后，不会继续向更深层的子 `text` 继承。
+- 父节点的 `numberOfLines` 和 `ellipsizeMode` 只复制给直接包裹的裸文本（含插值），包括自定义组件直接包裹的插槽裸文本。混合内容中的多个裸文本片段分别截断。
+- 这些属性不会从祖先跨节点传给显式 `text`、嵌套容器、输入框或自定义组件。原先依赖父容器截断的写法需要把属性移到目标 `text` 上。多段文字需要整体截断时，在共同的外层 `text` 上声明。
 - `allowFontScaling` 不参与文本样式继承或属性迁移，应通过 `mpx.config.rnConfig.allowFontScaling` 设置全局默认值；组件显式设置的 `allowFontScaling` 优先。
 
 **注意事项：**
 
-出于性能考虑，文本样式和文本属性透传按需启用。如果容器后续可能通过动态样式或动态属性才出现文本样式、`numberOfLines`、`ellipsizeMode`，需要在首次渲染时显式声明 `enable-text-pass-through`。
+容器首帧没有文字样式且后续会动态添加时，需要在首帧声明 `enable-text-pass-through`。仅修改截断属性无需开启。
 
 多字号嵌套 `text` 混排时，RN 实际行盒渲染以首个子 `Text` 元素的 `lineHeight` 作为整行行高基准；此类场景须取消内层片段的 `line-height`，只在外层 `text` 显式声明整行最大行高。
 

@@ -37,8 +37,7 @@ import { isValidElement, Children, JSX, ReactNode, RefObject, useRef, useState, 
 import Animated, { useSharedValue, withTiming, useAnimatedStyle, runOnJS } from 'react-native-reanimated'
 import { warn, hasOwn } from '@mpxjs/utils'
 import useInnerProps, { getCustomEvent } from './getInnerListeners'
-import useNodesRef, { HandlerRef } from './useNodesRef'
-import { splitProps, splitStyle, useTransformStyle, useLayout, wrapChildren, extendObject, flatGesture, GestureHandler, hiddenStyle, useRunOnJSCallback, useTextPassThrough } from './utils'
+import { splitStyle, useTransformStyle, useLayout, wrapChildren, extendObject, flatGesture, GestureHandler, hiddenStyle, useRunOnJSCallback, useTextPassThrough, useNodesRef, HandlerRef } from './utils'
 import { IntersectionObserverContext, ScrollViewContext } from './context'
 import Portal from './mpx-portal'
 import * as perf from '@mpxjs/perf'
@@ -117,14 +116,13 @@ const REFRESH_COLOR = {
   white: ['#fff']
 }
 
-const _ScrollView = forwardRef<HandlerRef<ScrollView & View, ScrollViewProps>, ScrollViewProps>((scrollViewProps: ScrollViewProps = {}, ref): JSX.Element => {
+const _ScrollView = forwardRef<HandlerRef<ScrollView & View, ScrollViewProps>, ScrollViewProps>((props: ScrollViewProps = {}, ref): JSX.Element => {
   let idTotal = -1
   if (__mpx_perf_framework__) idTotal = perf.scopeStart('scroll-view:render')
 
   // ───── props 阶段 ─────
   let idProps = -1
   if (__mpx_perf_framework__) idProps = perf.scopeStart('scroll-view:render:props')
-  const { textProps, innerProps: props = {} } = splitProps(scrollViewProps)
   const {
     enhanced = false,
     bounces = true,
@@ -212,7 +210,7 @@ const _ScrollView = forwardRef<HandlerRef<ScrollView & View, ScrollViewProps>, S
   } = useTransformStyle(style, { enableVar, parentWidth, parentHeight })
 
   const { textStyle, innerStyle = {} } = splitStyle(normalStyle)
-  const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
 
   const scrollViewRef = useRef<ScrollView>(null)
 
@@ -916,7 +914,7 @@ const _ScrollView = forwardRef<HandlerRef<ScrollView & View, ScrollViewProps>, S
         createElement(
           Animated.View,
           { style: [refresherAnimatedStyle, refresherLayoutStyle], onLayout: onRefresherLayout },
-          refresherContent
+          wrapChildren(refresherContent, { hasVarDec, varContext, textPassThrough })
         ),
         createElement(
           Animated.View,

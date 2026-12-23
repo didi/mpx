@@ -83,8 +83,8 @@ const DefaultFallback = ({ onReload }: DefaultFallbackProps) => {
 
 const DefaultLoading = () => {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const FastImageModule = require('@d11/react-native-fast-image')
-  const FastImage = FastImageModule.default || FastImageModule
+  const fastImageModule = require('@d11/react-native-fast-image') as typeof import('@d11/react-native-fast-image')
+  const FastImage = fastImageModule.default || fastImageModule
   return (
     <View style={styles.container}>
       <FastImage

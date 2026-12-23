@@ -250,20 +250,20 @@ Mpx 框架抹平了平台差异，使 `view` 等容器节点可以直接包裹�
 - Mpx 会从容器的样式中拆分文本样式并透传到子树中的 `text` 节点，包括：`color`、`font*`、`text*`、`letterSpacing`、`lineHeight`、`includeFontPadding`、`writingDirection`
 - 透传给 `text` 的祖先文本样式已经在祖先节点处理完成，不会在子 `text` 节点重复执行 CSS 变量、`calc()`、`font` 简写等运行时转换；但相对 `lineHeight` 会保留到最终文本节点，按该节点合并后的 `fontSize` 计算。
 
-**文本属性迁移：**
+**文本截断**
 
-- `numberOfLines`、`ellipsizeMode` 不是继承属性，只是 RN 适配中的迁移属性。
-- Mpx 会将容器上的 `numberOfLines`、`ellipsizeMode` 迁移到最近的 `text` 节点；被该 `text` 消费后，不会继续向更深层的子 `text` 继承。
+- 编译器保留父节点上的 `numberOfLines` 和 `ellipsizeMode`，并仅将它们复制给直接包裹的裸文本，包括静态文字、插值和自定义组件直接包裹的插槽裸文本。混合内容中的多个裸文本片段分别截断。
+- 显式 `text`、嵌套容器、输入框和自定义组件都不会继承祖先的截断属性。升级时，将原来写在容器上的截断属性移到目标 `text` 上。多段文字需要整体截断时，在共同的外层 `text` 上声明。
 - `allowFontScaling` 不参与文本样式继承或属性迁移，应通过 `mpx.config.rnConfig.allowFontScaling` 设置全局默认值；组件显式设置的 `allowFontScaling` 优先。
 
 **注意事项：**
 
-出于性能考虑，文本样式和文本属性透传按需启用。如果容器后续可能通过动态样式或动态属性才出现文本样式、`numberOfLines`、`ellipsizeMode`，需要在首次渲染时显式声明 `enable-text-pass-through`。
+容器首帧没有文本样式且后续会动态添加时，需要在首帧声明 `enable-text-pass-through`。仅动态修改 `numberOfLines` 或 `ellipsizeMode` 无需开启。
 
 多字号嵌套 `text` 混排时，RN 实际行盒渲染以首个子 `Text` 元素的 `lineHeight` 作为整行行高基准；此类场景须取消内层片段的 `line-height`，只在外层 `text` 显式声明整行最大行高。
 
 ```html
-<view enable-text-pass-through wx:style="{{ textStyle }}">
+<view enable-text-pass-through@ios|android|harmony="{{true}}" wx:style="{{ textStyle }}">
   <text>动态文本样式</text>
 </view>
 ```

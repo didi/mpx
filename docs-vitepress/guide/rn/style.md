@@ -93,6 +93,8 @@ view, text {
 }
 ```
 
+> 首次渲染已启用点击态时，后续可设置 `hover-class="none"` 关闭，也可恢复。首帧未启用的实例不能在后续渲染时首次开启点击态。
+
 ## 样式单位 {#style-units}
 
 Mpx 转 RN 支持以下单位，部分单位在特定情况下存在使用限制。
@@ -121,7 +123,7 @@ RN 原生较多属性不支持百分比，或对百分比的支持存在 bug（�
 
 ##### font-size
 
-`font-size` 百分比会在文本样式透传阶段解析，计算基准按以下优先级获取：当前已解析的 `font-size`、继承文本样式中的 `font-size`，若都不存在则使用 `16` 作为默认字号基准。
+`font-size` 百分比以继承的字号为基准。没有继承字号时，按 `16` 计算。
 
 ```html
 <view style="font-size: 16px;">
@@ -131,13 +133,13 @@ RN 原生较多属性不支持百分比，或对百分比的支持存在 bug（�
 
 > [!tip] 注意事项
 >
-> 当容器或 `text` 节点已通过文本样式继承拿到明确字号时，本地 `font-size` 百分比会优先基于继承字号计算；没有可继承字号时按默认字号 `16` 计算。
+> `font-size` 和 `line-height` 支持直接使用百分比，不支持在这两个属性的 `calc()` 表达式中使用百分比，如 `font-size: calc(50% + 2px)`。
 
 ##### line-height
 
 和 Web/小程序类似，当设置 `line-height: 120%` 或在 `font` 简写中设置 `font: 16px / 1.5 Arial` 时，实际都按百分比计算。
 
-`line-height` 的百分比计算基准是最终文本节点合并后的 `font-size`；没有当前字号时，会继续使用继承字号或默认字号 `16`。因此同一段继承链内混合不同字号时，相同的相对 `line-height` 会在每个最终 `text` 节点上得到不同的 RN `lineHeight` 数值。
+`text`、`input` 和 `textarea` 分别按自身最终的 `font-size` 计算相对行高。没有本地字号时使用继承字号，两者都没有时按 `16` 计算。
 
 ```css
 .text {
@@ -242,8 +244,8 @@ RN 原生要求 `gap` / `row-gap` / `column-gap` 最终为数值，Mpx 会在运
 
 Mpx 框架抹平了平台差异：
 - ✅ 可以使用 `view` 节点直接包裹文本
-- ✅ 可以在 `view` 等容器节点上设置文本样式，作用到其 Mpx 子树中的 `text` 节点
-- ✅ 可以将容器上的 RN 文本截断属性迁移到最近的 `text` 节点
+- ✅ 可以在 `view` 等容器节点上设置文本样式，作用到其 Mpx 子树中的 `text`、`input` 和 `textarea` 节点
+- ✅ 可以在直接包裹裸文本的组件上设置 RN 文本截断属性
 
 ### 继承规则 {#inheritance-rule}
 
@@ -251,15 +253,22 @@ RN 原生文本样式只在 `<Text>` 子树内有限继承。Mpx RN 运行时会
 
 Mpx 的文本相关能力主要分为以下几类：
 
-1. **文本样式继承**：容器节点上的文本样式会透传到 Mpx 子树中的 `text` 节点，中间存在非 text 的 Mpx 组件时不会中断。
+1. **文本样式继承**。在 `view`、`checkbox-group`、`radio-group`、`movable-area` 等容器上设置的文本样式可传给子树中的 `text`、`input` 和 `textarea`。中间的非文本组件不会中断继承，子节点的同名样式优先。
 2. **text 嵌套继承**：父级 `text` 节点的文本样式会继续传递给嵌套的子 `text` 节点。
-3. **文本属性迁移**：`numberOfLines`、`ellipsizeMode` 不是继承属性，只会从容器迁移到最近的 `text` 节点；被该 `text` 消费后，不会继续传给更深层的子 `text`。
+3. **文本截断**只作用于显式设置属性的 `text`，或组件直接包裹的裸文本。详见[文本属性迁移](#text-props-transfer)。
 4. **全局字体缩放**：`allowFontScaling` 不参与继承或迁移，默认值由 `mpx.config.rnConfig.allowFontScaling` 控制，组件显式设置的 `allowFontScaling` 优先。
 5. **自动包裹**：`view` 节点直接包裹裸文本时，Mpx 编译时会自动添加 `text` 节点包裹文本。
 
-本地文本样式中的 `font-size` 百分比会在文本透传阶段基于继承字号解析为确定字号；`line-height` 百分比和 `font` 简写中的 unit-less line-height 会保留到每个最终 `text` 节点消费时，再按该节点合并后的 `font-size` 解析。祖先透传下来的文本样式只作为继承值和字号基准，不会在子节点重复执行 CSS 变量、`calc()`、`font` 简写等转换。
+例如，下面的输入框继承红色，字号为 `10`，行高为 `15`。标题单独设置了单行截断。
 
-> 出于性能考虑，文本样式透传采用按需启用策略。容器会在首次渲染时根据文本样式和 `numberOfLines`、`ellipsizeMode` 等文本属性决定是否订阅透传上下文；如果这些样式或属性后续可能通过动态数据才出现，需要在该容器上显式声明 <span v-pre>`enable-text-pass-through="{{ true }}"`</span>。
+```html
+<view style="font-size: 20px; color: red; line-height: 1.5;">
+  <text numberOfLines@ios|android|harmony="{{1}}">标题</text>
+  <input style="font-size: 50%;" value="输入内容" />
+</view>
+```
+
+> 如果容器首帧没有文本样式，后续会动态添加，请在首帧声明 <span v-pre>`enable-text-pass-through="{{ true }}"`</span>。仅动态修改截断属性无需开启。
 
 ### 示例 {#example}
 
@@ -293,25 +302,23 @@ Mpx 的文本相关能力主要分为以下几类：
 
 ### 文本属性迁移 {#text-props-transfer}
 
-`numberOfLines`、`ellipsizeMode` 在 RN 中只能设置到 `Text` 节点。Mpx 会将这些属性从容器迁移到最近的 `text` 节点，用于支持 Web/小程序中常见的“在容器上描述文本溢出”的写法。
+编译器保留父节点上的 `numberOfLines` 和 `ellipsizeMode`，并将它们复制给直接包裹的裸文本。自定义组件直接包裹的插槽裸文本也遵循此规则。静态文字和插值都适用。混合内容中的多个裸文本片段分别截断，不会共享行数限制。
 
 ```html
-<view numberOfLines="1" ellipsizeMode="tail">
-  <view>
-    <text>这段文本会单行截断</text>
-  </view>
+<view numberOfLines@ios|android|harmony="{{lines}}" ellipsizeMode@ios|android|harmony="tail">
+  {{message}}
+  <text>这段显式文本不受父级截断属性影响</text>
+  <view>这段文字由内层 view 控制</view>
 </view>
 ```
 
-这些属性不会深度继承：
+**升级提示**　如果原先在容器上设置截断属性来控制后代 `text`，请把属性移到目标 `text` 上。需要多段文字作为整体截断时，用一个外层 `text` 包裹它们。
 
 ```html
-<view numberOfLines="1">
-  <text>
-    第一层 text 会消费 numberOfLines
-    <text>第二层 text 不会继续继承 numberOfLines</text>
-  </text>
-</view>
+<text numberOfLines@ios|android|harmony="{{1}}" ellipsizeMode@ios|android|harmony="tail">
+  <text style="font-weight: bold;">{{title}}</text>
+  <text>{{description}}</text>
+</text>
 ```
 
 如需控制 RN 文本是否跟随系统字体缩放，可以配置全局默认值：

@@ -3,8 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import MpxPickerView from '../mpx-picker-view'
 import MpxPickerViewColumn from '../mpx-picker-view-column'
 import { DateProps, TimeValue } from './type'
-import { HandlerRef } from '../useNodesRef'
-import { useUpdateEffect } from '../utils'
+import { useUpdateEffect, HandlerRef } from '../utils'
 import { years, months, daysInMonth, wrapDate, daysInMonthLength, START_YEAR, END_YEAR } from './dateData'
 
 type FormatObj = {

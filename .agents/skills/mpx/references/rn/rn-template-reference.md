@@ -128,7 +128,7 @@ Mustache 与指令的基准写法见 [数据绑定与指令](../base/template-re
 | --- | --- | --- | --- |
 | `enable-offset` | boolean | `false` | 获取布局偏移；触摸事件的 `currentTarget`、组件自定义事件的 `target` 提供 `offsetLeft`、`offsetTop` |
 | `enable-var` | boolean / `'use'` | `false` | 首次自动检测 CSS 变量能力；`'use'` 仅预留动态使用，`true` 预留动态声明与使用，见 [CSS 变量](./rn-style-reference.md#css-变量与函数) |
-| `enable-text-pass-through` | boolean | `false` | 开启文本样式与文本属性透传上下文；会动态添加这些能力时预先开启 |
+| `enable-text-pass-through` | boolean | `false` | 首帧无文字样式且后续会动态添加时开启。仅修改截断属性无需开启 |
 | `parent-width` | number | — | 提供父容器宽度，用于百分比、`calc()` 等计算 |
 | `parent-height` | number | — | 提供父容器高度，用于百分比、`calc()` 等计算 |
 
@@ -193,6 +193,7 @@ Mustache 与指令的基准写法见 [数据绑定与指令](../base/template-re
 | 属性差异 | `refresher-background`：未指定固定默认值；自定义刷新节点背景回退透明色，原生刷新控件使用宿主默认背景 |
 | 事件差异 | 滚动过程中自身及子组件不会响应 `touchend`，不要据此判断滚动结束；可使用 `scrollend`。Android 触发默认下拉刷新时可能仅触发 `dragstart`，不触发 `dragend`。 |
 | 使用约束 | `scroll-into-view` 的目标必须是已声明 `wx:ref` 的内置基础组件；不支持以自定义组件为目标。支持基准中的 `scroll-into-view-offset`。 |
+| 使用约束 | 自定义刷新区域 `slot="refresher"` 与正文均可继承 `scroll-view` 的文本样式和 CSS 变量。需要截断时，在目标文本上单独声明。 |
 | 使用约束 | 监听滚动导致的节点曝光变化时，在影响目标位置的 `scroll-view` 上开启 `enable-trigger-intersection-observer`。 |
 | 使用约束 | 手势协同语义见 [simultaneousWithExternalGesture](https://docs.swmansion.com/react-native-gesture-handler/docs/fundamentals/gesture-composition/#simultaneouswithexternalgesture) 与 [requireExternalGestureToFail](https://docs.swmansion.com/react-native-gesture-handler/docs/fundamentals/gesture-composition/#requireexternalgesturetofail)。下文同名扩展遵循相同约定。 |
 
@@ -314,7 +315,7 @@ Mustache 与指令的基准写法见 [数据绑定与指令](../base/template-re
 | 支持范围 | 不支持 `confirm-hold/fixed/show-confirm-bar/always-embed/disable-default-padding/adjust-keyboard-to`。 |
 | 属性差异 | placeholder 的样式限制、`keyboard-type` 扩展及 `hold-keyboard` 的使用限制见 [input](#input)；`confirm-type` 默认 `return`。 |
 | 事件差异 | `input/focus` 的字段差异同 input；`blur.detail` 仅有 `{value}`，缺少基准中的 `cursor`。 |
-| 事件差异 | `linechange` 仅在 `auto-height` 开启且内容高度改变时触发，返回 `{height, lineHeight, lineCount}`，不提供 `heightRpx`。 |
+| 事件差异 | 首次渲染时同时开启 `auto-height` 并绑定 `bindlinechange`，之后可关闭自动增高或移除监听。首次测量及估算行数变化时触发 `linechange`，返回 `{height, lineHeight, lineCount}`，不提供 `heightRpx`。行数估算仅支持 RN 新架构（Fabric），依赖原生内容尺寸回调。没有明确行高时按字号的 1.2 倍估算，建议显式设置 `line-height`。程序修改 `value` 后若没有新尺寸回调，事件可能漏报。 |
 
 ### slider
 
@@ -472,7 +473,6 @@ Mpx 扩展虚拟列表组件，可自定义分组头、列表头、列表项；�
 | refresher-enabled | boolean | `false` | 开启自定义下拉刷新 |
 | refresher-triggered | boolean | `false` | 设置当前下拉刷新状态，true 表示已触发 |
 | show-scrollbar | boolean | `true` | 滚动条显隐控制 |
-| enable-item-exposure | boolean | `false` | 开启列表项曝光通知 |
 | item-exposure-threshold | number | `0` | 列表项露出比例达到多少后触发曝光通知，取值 0-100 |
 | simultaneous-handlers | array\<object> | `[]` | RN 环境特有属性，允许多个手势同时识别和处理 |
 | wait-for | array\<object> | `[]` | RN 环境特有属性，允许延迟激活处理某些手势 |
@@ -499,5 +499,5 @@ Mpx 扩展虚拟列表组件，可自定义分组头、列表头、列表项；�
 #### 注意事项
 
 - 当使用列表项、列表头、自定义分组头或者自定义分组尾，必须配置对应 `item-height`、`section-header-height`、`section-footer-height`、`list-header-height` 高度参数，否则会出现滚动异常。
-- `enable-item-exposure` 与 `item-exposure-threshold` 不支持运行时动态修改，请在组件初始化时确定。
+- 首帧绑定 `binditemexposure` 即可开启曝光检测，之后可移除或重新绑定监听。首帧未绑定时，同一实例不能中途首次绑定。`item-exposure-threshold` 在初始化时确定，不支持动态修改。
 - `section-header` 曝光统计仅支持 `enable-sticky=false` 场景；开启 `enable-sticky` 时暂不支持统计 `section-header` 曝光。

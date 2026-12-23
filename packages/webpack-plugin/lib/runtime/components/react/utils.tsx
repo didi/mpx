@@ -1,11 +1,9 @@
-import { useEffect, useCallback, useMemo, useRef, ReactNode, ReactElement, isValidElement, useContext, useState, Dispatch, SetStateAction, createElement, MutableRefObject } from 'react'
-import { LayoutChangeEvent, TextStyle, ImageProps, Image } from 'react-native'
-import { isObject, isFunction, isNumber, hasOwn, diffAndCloneA, shallowEqual, error, warn } from '@mpxjs/utils'
-import { VarContext, ScrollViewContext, RouteContext, TextPassThroughContext, TextPassThroughContextValue } from './context'
-import { ExpressionParser, parseFunc, ReplaceSource } from './parser'
-import { initialWindowMetrics } from 'react-native-safe-area-context'
+import { useEffect, useCallback, useMemo, useRef, useImperativeHandle, ReactNode, ReactElement, isValidElement, useContext, useState, Dispatch, SetStateAction, createElement, MutableRefObject, RefObject, ForwardedRef } from 'react'
+import type { LayoutChangeEvent, TextStyle, ImageProps, NativeSyntheticEvent, TextInputContentSizeChangeEventData } from 'react-native'
+import type { FastImageProps } from '@d11/react-native-fast-image'
+import { isObject, isFunction, isNumber, hasOwn, deepDiff, diffAndCloneA, shallowEqual, error, warn } from '@mpxjs/utils'
+import { VarContext, ScrollViewContext, RouteContext, TextPassThroughContext } from './context'
 import type { AnyFunc, ExtendedFunctionComponent } from './types/common'
-import { Gesture } from 'react-native-gesture-handler'
 
 // ============================================================
 // declare + constants
@@ -66,10 +64,6 @@ const backgroundStyleMap: Record<string, boolean> = {
   backgroundSize: true,
   backgroundRepeat: true,
   backgroundPosition: true
-}
-const textPropsMap: Record<string, boolean> = {
-  ellipsizeMode: true,
-  numberOfLines: true
 }
 const boxSizingAffectingStyleMap: Record<string, boolean> = {
   padding: true,
@@ -279,23 +273,30 @@ export interface VisitorArg {
   keyPath: Array<string>
 }
 
+export type HandlerRef<T, P> = {
+  getNodeInstance(): {
+    props: RefObject<P>,
+    nodeRef: RefObject<T>,
+    instance: Record<string, any>
+  }
+}
+
+type TextareaSizeEvent = NativeSyntheticEvent<TextInputContentSizeChangeEventData>
+type TextareaLineChangeDetail = { lineCount: number, height: number, lineHeight: number }
+
 interface LayoutConfig {
   props: Record<string, any>
   hasSelfPercent: boolean
   setWidth?: Dispatch<SetStateAction<number>>
   setHeight?: Dispatch<SetStateAction<number>>
   onLayout?: (event: LayoutChangeEvent) => void
-  nodeRef: React.RefObject<any>
+  nodeRef: RefObject<any>
 }
 
 export interface WrapChildrenConfig {
   hasVarDec: boolean
   varContext?: Record<string, any>
-  textPassThrough?: TextPassThroughContextValue | null
-}
-
-export interface TextPassThroughValueOptions {
-  enableTextPassThrough?: boolean
+  textPassThrough?: TextStyle | null
 }
 
 export interface GestureHandler {
@@ -402,7 +403,7 @@ function isTextStyle (key: string) {
 function isColorValue (token: string): boolean {
   if (token.startsWith('#') || token.startsWith('rgb(') || token.startsWith('rgba(') || token.startsWith('hsl(') || token.startsWith('hsla(')) return true
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  return hasOwn(require('./namedColorSet').default, token.toLowerCase())
+  return hasOwn((require('./namedColorSet') as typeof import('./namedColorSet')).default, token.toLowerCase())
 }
 
 function isLengthValue (token: string): boolean {
@@ -464,48 +465,17 @@ export function splitStyle<T extends Record<string, any>> (styleObj: T = {} as T
   return { textStyle, backgroundStyle, innerStyle }
 }
 
-export function splitProps<T extends Record<string, any>> (props: T = {} as T): {
-  textProps?: Partial<T>
-  innerProps?: Partial<T>
-} {
-  const keys = Object.keys(props)
-  let textProps: Partial<T> | undefined
-  let innerProps: Partial<T> | undefined
-  let firstTextIdx = -1
-
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i]
-    if (hasOwn(textPropsMap, key)) {
-      if (firstTextIdx < 0) firstTextIdx = i
-      textProps = textProps || {}
-      textProps[key as keyof T] = props[key]
-    } else if (firstTextIdx >= 0) {
-      innerProps = innerProps || {}
-      innerProps[key as keyof T] = props[key]
-    }
-  }
-
-  if (firstTextIdx < 0) return { innerProps: props }
-
-  if (firstTextIdx > 0) {
-    innerProps = innerProps || {}
-    for (let i = 0; i < firstTextIdx; i++) {
-      const key = keys[i]
-      innerProps[key as keyof T] = props[key]
-    }
-  }
-  return { textProps, innerProps }
-}
-
 // ============================================================
 // style transform pipeline
 // ============================================================
 
+type StyleParser = typeof import('./parser')
+
 // --- var ---
 
-function resolveVar (input: string, varContext: Record<string, any>) {
-  const parsed = parseFunc(input, 'var')
-  const replaced = new ReplaceSource(input)
+function resolveVar (input: string, varContext: Record<string, any>, parser: StyleParser) {
+  const parsed = parser.parseFunc(input, 'var')
+  const replaced = new parser.ReplaceSource(input)
 
   for (const { start, end, args } of parsed) {
     // NOTE:
@@ -517,11 +487,11 @@ function resolveVar (input: string, varContext: Record<string, any>) {
     // 先处理 varValue
     let varValue = hasOwn(varContext, varName) ? varContext[varName] : undefined
     if (varValue !== undefined) {
-      varValue = varUseRegExp.test(varValue) ? resolveVar(varValue, varContext) : global.__formatValue(varValue)
+      varValue = varUseRegExp.test(varValue) ? resolveVar(varValue, varContext, parser) : global.__formatValue(varValue)
     }
     // 再处理 fallback
     if (varValue === undefined && fallback !== undefined) {
-      varValue = varUseRegExp.test(fallback) ? resolveVar(fallback, varContext) : global.__formatValue(fallback)
+      varValue = varUseRegExp.test(fallback) ? resolveVar(fallback, varContext, parser) : global.__formatValue(fallback)
     }
     if (varValue === undefined) return
     replaced.replace(start, end - 1, varValue)
@@ -531,9 +501,11 @@ function resolveVar (input: string, varContext: Record<string, any>) {
 }
 
 function transformVar (styleObj: Record<string, any>, varKeyPaths: Array<Array<string>>, varContext: Record<string, any>, visitOther: (arg: VisitorArg) => void) {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const parser: StyleParser = require('./parser')
   varKeyPaths.forEach((varKeyPath) => {
     setStyle(styleObj, varKeyPath, ({ target, key, value }) => {
-      const resolved = resolveVar(value, varContext)
+      const resolved = resolveVar(value, varContext, parser)
       if (resolved === undefined) {
         delete target[key]
         error(`Can not resolve css var at ${varKeyPath.join('.')}:${value}.`)
@@ -548,6 +520,10 @@ function transformVar (styleObj: Record<string, any>, varKeyPaths: Array<Array<s
 // --- env ---
 
 function transformEnv (styleObj: Record<string, any>, envKeyPaths: Array<Array<string>>, navigation: Record<string, any> | undefined) {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { initialWindowMetrics } = require('react-native-safe-area-context') as typeof import('react-native-safe-area-context')
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { parseFunc, ReplaceSource }: StyleParser = require('./parser')
   const insets = extendObject({}, initialWindowMetrics?.insets, navigation?.insets)
   envKeyPaths.forEach((envKeyPath) => {
     setStyle(styleObj, envKeyPath, ({ target, key, value }) => {
@@ -606,6 +582,8 @@ function transformPercent (styleObj: Record<string, any>, percentKeyPaths: Array
 // --- calc ---
 
 function transformCalc (styleObj: Record<string, any>, calcKeyPaths: Array<Array<string>>, formatter: (value: string, key: string) => number) {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { ExpressionParser, parseFunc, ReplaceSource }: StyleParser = require('./parser')
   calcKeyPaths.forEach((calcKeyPath) => {
     setStyle(styleObj, calcKeyPath, ({ target, key, value }) => {
       const parsed = parseFunc(value, 'calc')
@@ -1455,12 +1433,29 @@ export function useTransformStyle (styleObj: Record<string, any> = {}, { enableV
 // other React hooks
 // ============================================================
 
+export function useNodesRef<T, P> (props: P, ref: ForwardedRef<HandlerRef<T, P>>, nodeRef: RefObject<T>, instance: Record<string, any> = {}) {
+  const propsRef = useRef<P | null>(null)
+  propsRef.current = props
+
+  useImperativeHandle(ref, () => {
+    return {
+      getNodeInstance () {
+        return {
+          props: propsRef,
+          nodeRef,
+          instance
+        }
+      }
+    }
+  })
+}
+
 export function useNavigation (): Record<string, any> | undefined {
   const { navigation } = useContext(RouteContext) || {}
   return navigation
 }
 
-function getTextPercentBase (currentFontSize?: string | number, parentTextStyle?: TextStyle) {
+function getTextPercentBase (currentFontSize?: string | number, parentTextStyle?: TextStyle | null) {
   return typeof currentFontSize === 'number'
     ? currentFontSize
     : typeof parentTextStyle?.fontSize === 'number'
@@ -1470,7 +1465,7 @@ function getTextPercentBase (currentFontSize?: string | number, parentTextStyle?
 
 export function resolveTextFontSizePercentStyle<T extends TextStyle | undefined> (
   textStyle: T,
-  parentTextStyle?: TextStyle
+  parentTextStyle?: TextStyle | null
 ): T {
   if (!textStyle) return textStyle
 
@@ -1484,7 +1479,7 @@ export function resolveTextFontSizePercentStyle<T extends TextStyle | undefined>
 
 export function resolveTextLineHeightPercentStyle<T extends TextStyle | undefined> (
   textStyle: T,
-  parentTextStyle?: TextStyle
+  parentTextStyle?: TextStyle | null
 ): T {
   if (!textStyle) return textStyle
 
@@ -1515,6 +1510,55 @@ export function resolveFontFamilyFallback (textStyle?: Record<string, any>) {
       textStyle[key] = key === 'fontWeight' && isNumber(val) ? '' + val : val
     }
   })
+}
+
+function estimateLines (height: number, style: TextStyle, allowFontScaling: boolean) {
+  // Fabric 上报的内容高度包含上下内边距。
+  const vertical = style.paddingVertical ?? style.padding
+  const top = style.paddingTop ?? vertical
+  const bottom = style.paddingBottom ?? vertical
+  if (typeof top === 'number') height -= top
+  if (typeof bottom === 'number') height -= bottom
+
+  // 默认行高仅用于估算，不写入 TextInput 的样式。
+  let lineHeight = style.lineHeight || (style.fontSize ?? DEFAULT_FONT_SIZE) * 1.2
+  const roundToPixel = isAndroid && style.lineHeight
+  if (allowFontScaling || roundToPixel) {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { PixelRatio } = require('react-native') as typeof import('react-native')
+    if (allowFontScaling) lineHeight *= PixelRatio.getFontScale()
+    if (roundToPixel) {
+      const density = PixelRatio.get()
+      lineHeight = Math.ceil(lineHeight * density) / density
+    }
+  }
+  return lineHeight > 0 ? Math.max(1, Math.round(height / lineHeight)) : 1
+}
+
+export function useTextareaLineChange (
+  autoHeight: boolean,
+  valueRef: RefObject<string>,
+  style: TextStyle,
+  allowFontScaling: boolean,
+  emit?: (event: TextareaSizeEvent, detail: TextareaLineChangeDetail) => void
+) {
+  const enabled = autoHeight && !!emit
+  const enabledRef = useRef(enabled)
+  const lastCount = useRef(0)
+  if (!enabled) return
+  if (!enabledRef.current) {
+    error('[Mpx runtime error]: textarea linechange requires [auto-height] and [bindlinechange] on the first render.')
+    return
+  }
+
+  return (event: TextareaSizeEvent) => {
+    const { width, height } = event.nativeEvent.contentSize
+    if (!width || !Number.isFinite(height) || height <= 0) return
+    const lineCount = valueRef.current ? estimateLines(height, style, allowFontScaling) : 1
+    if (lineCount === lastCount.current) return
+    lastCount.current = lineCount
+    emit(event, { height, lineHeight: height / lineCount, lineCount })
+  }
 }
 
 /**
@@ -1572,52 +1616,36 @@ export const useLayout = ({ props, hasSelfPercent, setWidth, setHeight, onLayout
   }
 }
 
-export function useTextPassThrough (
-  textStyle?: TextStyle,
-  textProps?: Record<string, any>,
-  { enableTextPassThrough = false }: TextPassThroughValueOptions = {}
-) {
-  const shouldEnableTextPassThrough = (
-    enableTextPassThrough ||
-    !!textStyle ||
-    !!textProps
-  )
-  const enableTextPassThroughRef = useRef(shouldEnableTextPassThrough)
+// 仅合并本地声明的文字样式，相对行高留给最终文本节点计算。
+export function useMergedTextStyle (parent: TextStyle | null, textStyle?: TextStyle) {
+  const valueRef = useRef<TextStyle | null>(null)
+  if (!textStyle) return null
+  const nextStyle = parent ? extendObject({}, parent, textStyle) : textStyle
+  if (deepDiff(valueRef.current, nextStyle)) valueRef.current = nextStyle
+  return valueRef.current
+}
 
-  if (shouldEnableTextPassThrough && !enableTextPassThroughRef.current) {
-    error('[Mpx runtime error]: text style/props use should be stable in the component lifecycle, or you can set [enable-text-pass-through] with true.')
+const emptyTextStyle: TextStyle = {}
+
+export function useTextPassThrough (textStyle?: TextStyle, enableTextPassThrough = false) {
+  const enabled = enableTextPassThrough || !!textStyle
+  const enabledRef = useRef(enabled)
+  if (enabled && !enabledRef.current) {
+    error('[Mpx runtime error]: text style use should be stable in the component lifecycle, or you can set [enable-text-pass-through] with true.')
   }
-
-  if (!enableTextPassThroughRef.current) return null
+  if (!enabledRef.current) return null
 
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const parent = useContext(TextPassThroughContext)
+  // 首帧启用后保持 Provider 稳定，移除本地样式时恢复父级样式。
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  const valueRef = useRef<TextPassThroughContextValue | null>(null)
-
-  const resolvedTextStyle = resolveTextFontSizePercentStyle(textStyle, parent?.textStyle)
-  const nextTextStyle = resolvedTextStyle
-    ? extendObject({}, parent?.textStyle, resolvedTextStyle)
-    : parent?.textStyle
-  const nextTextProps = textProps
-    ? extendObject({}, parent?.pendingTextProps, textProps)
-    : parent?.pendingTextProps
-  const nextValue = {
-    textStyle: nextTextStyle,
-    pendingTextProps: nextTextProps
-  }
-
-  if (diffAndCloneA(valueRef.current, nextValue).diff) {
-    valueRef.current = nextValue
-  }
-
-  return valueRef.current
+  return useMergedTextStyle(parent, resolveTextFontSizePercentStyle(textStyle, parent)) || parent || emptyTextStyle
 }
 
 export function useHover ({ enableHover, hoverStartTime, hoverStayTime, disabled }: { enableHover: boolean, hoverStartTime: number, hoverStayTime: number, disabled?: boolean }) {
   const enableHoverRef = useRef(enableHover)
-  if (enableHoverRef.current !== enableHover) {
-    error('[Mpx runtime error]: hover-class use should be stable in the component lifecycle.')
+  if (enableHover && !enableHoverRef.current) {
+    error('[Mpx runtime error]: hover-class must be enabled on the first render.')
   }
 
   if (!enableHoverRef.current) return { isHover: false }
@@ -1647,6 +1675,8 @@ export function useHover ({ enableHover, hoverStartTime, hoverStayTime, disabled
 
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const gesture = useMemo(() => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { Gesture } = require('react-native-gesture-handler') as typeof import('react-native-gesture-handler')
     const setStartTimer = () => {
       const data = hoverRef.current
       if (data.disabled) return
@@ -1658,9 +1688,11 @@ export function useHover ({ enableHover, hoverStartTime, hoverStayTime, disabled
 
     const setStayTimer = () => {
       const data = hoverRef.current
-      if (data.disabled) return
+      // 按下后即使按钮变为 disabled，也需要处理这次松手。
+      if (data.startTimer == null) return
       data.stayTimer && clearTimeout(data.stayTimer)
-      data.startTimer && clearTimeout(data.startTimer)
+      clearTimeout(data.startTimer)
+      data.startTimer = undefined
       data.stayTimer = setTimeout(() => {
         setIsHover(false)
       }, +data.hoverStayTime)
@@ -1679,8 +1711,9 @@ export function useHover ({ enableHover, hoverStartTime, hoverStayTime, disabled
     gesture.simultaneousWithExternalGesture(gestureRef)
   }
 
+  // 首帧创建的手势持续跟踪按压，后续只控制点击态是否生效。
   return {
-    isHover,
+    isHover: enableHover && isHover,
     gesture
   }
 }
@@ -1744,14 +1777,16 @@ export function wrapChildren (children: ReactNode, { hasVarDec, varContext, text
 export function renderImage (
   imageProps: ImageProps,
   enableFastImage = true
-) {
-  let Component = Image
+): ReactElement {
   if (enableFastImage) {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const fastImageModule = require('@d11/react-native-fast-image')
-    Component = fastImageModule.default || fastImageModule
+    const fastImageModule = require('@d11/react-native-fast-image') as typeof import('@d11/react-native-fast-image')
+    const FastImage = fastImageModule.default || fastImageModule
+    return createElement(FastImage, imageProps as FastImageProps)
   }
-  return createElement(Component, imageProps)
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { Image } = require('react-native') as typeof import('react-native')
+  return createElement(Image, imageProps)
 }
 
 export function flatGesture (gestures: Array<GestureHandler> = []) {
