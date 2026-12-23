@@ -111,6 +111,8 @@ declare global {
 
     globalComponents: Record<string, any>
     globalComponentsInfo: Record<string, any>
+    optimizeComponentSize: boolean
+    reservedComponentName?: string | string[]
 
     /**
      * todo: es6 Map 读写性能高于 object，之后会逐步替换

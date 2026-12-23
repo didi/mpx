@@ -91,7 +91,8 @@ module.exports = function (raw) {
     }
   }
 
-  let result = runtimeCompile ? '' : compiler.serialize(root)
+  const aliases = queryObj.usingComponentsNameMap && JSON.parse(queryObj.usingComponentsNameMap)
+  let result = runtimeCompile ? '' : compiler.serialize(root, aliases)
   if (isNative || isStatic) {
     // 对于原生小程序组件和静态模版无需注入运行时信息，直接返回模版编译结果
     return result
