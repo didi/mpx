@@ -275,7 +275,7 @@ RN 不支持 `:active`，改用 `hover-class`，支持 `view`、`button`、`navi
 
 ## 按需样式能力预声明
 
-同一基础组件实例须在首次渲染时确定能力是否启用及动画类型。普通样式值可更新；后续可能新增或移除能力时，需预声明或重建节点。
+同一基础组件实例须在首次渲染时确定能力是否启用及动画类型。普通样式值可更新。后续可能新增能力时，需预声明或重建节点。
 
 ### 用户写法与预声明条件
 
@@ -283,9 +283,9 @@ RN 不支持 `:active`，改用 `hover-class`，支持 `view`、`button`、`navi
 
 | 能力 | 基础组件 | 启用条件 | 预声明 / 限制 |
 | --- | --- | --- | --- |
-| Hover | `view`、`cover-view`、`navigator`、`button` | 有效的 `hover-class` | 无预声明属性；有效类与 `none` / 空值之间不能切换，需稳定启用状态或用独立 `key` 重建 |
+| Hover | `view`、`cover-view`、`navigator`、`button` | 有效的 `hover-class` | 首帧已启用时可设为 `none` 关闭并在之后恢复。首帧未启用时需用独立 `key` 重建才能开启 |
 | CSS 变量 | 所有基础组件 | 声明 `--*` 或使用 `var(...)` | 仅动态使用 `var(...)`：`enable-var="use"`；首次无声明但后续需要新增 `--*`：`enable-var="{{true}}"`，即使首次已有变量使用也需预留声明能力 |
-| 文本样式与属性透传 | 除 `text` 外的基础组件；`text` 默认支持 | `color`、`letter-spacing`、`line-height`、`include-font-padding`、`writing-direction`、`font-*`、`text-*`，或 `ellipsizeMode`、`numberOfLines` | `enable-text-pass-through="{{true}}"` |
+| 文本样式透传 | 支持透传的容器组件 | `color`、`letter-spacing`、`line-height`、`include-font-padding`、`writing-direction`、`font-*`、`text-*` | `enable-text-pass-through="{{true}}"` |
 | 背景图像 | `view`、`cover-view`、`navigator` | `background-image`、`background-size`、`background-repeat`、`background-position` 或包含它们的 `background` 简写 | `enable-background="{{true}}"`；仅 `background-color` 不计入 |
 | 动画 | `view`、`cover-view`、`navigator` | 模板 `animation` 属性或 `transition` 样式 | 分别用 `enable-animation="api"` / `enable-animation="transition"`；同一实例不切换类型，CSS `animation` 不支持 |
 
@@ -296,7 +296,7 @@ RN 不支持 `:active`，改用 `hover-class`，支持 `view`、`button`、`navi
 1. **自身动态样式**：初始没有、后续可能出现相关能力时，添加对应 `enable-*`。
 2. **条件分支复用**：相邻分支根标签相同且无独立 `key` 时可能复用。优先为分支设置不同的有效 `key`；可预声明的能力也可取各分支并集，统一加到所有分支根节点。
 3. **列表复用**：缺少 `wx:key`、使用 `index` / `_`，或 key 属性缺失、值为对象、重复或不稳定时，增删重排可能复用节点。优先使用稳定唯一的业务 key；无法提供时，在每项根节点预声明所有项可能用到的能力并集。Hover 与动画类型仍须遵守上表限制。
-4. **禁用 / 只读切换**：不要将 `hover-class` 在有效类与 `none` / 空值间切换。两态均使用真实有效的类，禁用态 Hover 类与普通禁用样式相同即可消除按压反馈；也可用不同 key 的条件分支重建。事件处理器仍须先执行 `if (this.disabled || this.readonly) return`，仅改样式不能阻止操作。
+4. **禁用 / 只读切换**：首帧已启用点击态时，禁用态可设为 `hover-class="none"`。如果首帧可能处于禁用态，且后续需要开启点击态，可让禁用态 Hover 类与普通禁用样式相同，或用不同 key 的条件分支重建。事件处理器仍须先执行 `if (this.disabled || this.readonly) return`，仅改样式不能阻止操作。
 
 动态背景与条件分支重建：
 
@@ -308,7 +308,7 @@ RN 不支持 `:active`，改用 `hover-class`，支持 `view`、`button`、`navi
 <view wx:else key@ios|android|harmony="disabled">不可用</view>
 ```
 
-复用同一节点时，保持 Hover 有效启用：
+首帧可能处于禁用态时，可以使用与禁用样式相同的 Hover 类。
 
 ```html
 <view wx:class="{{ { 'control-muted': disabled || readonly } }}"
@@ -530,7 +530,7 @@ RN 不支持 Float，左右分栏改用横向 Flex。
 
 ## 文本溢出处理
 
-RN 用 `numberOfLines` / `ellipsizeMode` 控制文本溢出，`text` 和 `view` 均可使用。保留原平台 CSS，通过条件编译隔离 RN 专用属性与非 RN 样式；动态透传遵循[能力预声明](#按需样式能力预声明)。
+RN 用 `numberOfLines` / `ellipsizeMode` 控制文本溢出。优先在目标 `text` 上声明，写在 `view` 上时只控制直接包裹的裸文本。仅动态改变截断属性无需预声明。保留原平台 CSS，通过条件编译隔离 RN 专用属性与非 RN 样式。
 
 ### 溢出打点（text-overflow: ellipsis）
 

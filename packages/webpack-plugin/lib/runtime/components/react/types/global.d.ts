@@ -9,6 +9,7 @@ declare module '@mpxjs/utils' {
   export function isNumber (num: unknown): boolean
   export function hasOwn (obj: Object, key: string): boolean
   export function noop (...arg: any): void
+  export function deepDiff (a: unknown, b: unknown): boolean
   export function diffAndCloneA<A, B> (a: A, b?: B): {
     clone: A
     diff: boolean

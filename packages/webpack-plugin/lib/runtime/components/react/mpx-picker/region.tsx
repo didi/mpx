@@ -4,8 +4,7 @@ import MpxPickerView from '../mpx-picker-view'
 import MpxPickerViewColumn from '../mpx-picker-view-column'
 import { RegionProps } from './type'
 import { regionData } from './regionData'
-import { HandlerRef } from '../useNodesRef'
-import { extendObject, useUpdateEffect } from '../utils'
+import { extendObject, useUpdateEffect, HandlerRef } from '../utils'
 
 type FormatObj = {
   indexArr: number[]
