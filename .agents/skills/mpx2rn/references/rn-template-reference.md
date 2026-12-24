@@ -726,7 +726,7 @@ Mpx 输出 RN 内置支持了大部分常用的基础组件，详情见下方文
 - `background-image`、`background-size`、`background-position` 等背景图相关 css 属性，仅 view 组件支持
 - 背景能力和动画类型在首次渲染时确定。后续才使用背景图时，首次设置 <span v-pre>`enable-background="{{true}}"`</span>。后续才传入 API 动画数据时，首次设置 `enable-animation="api"`。自动检测时，仅声明 `transition-property` 就会优先使用 CSS transition，即使同时传入了 `animation` 数据。
 - 即使设置了 `enable-animation="transition"`，首次渲染时仍须通过 `transition-property` 或 `transition` 简写指定过渡属性。
-- CSS Transition 的 `transition-property` 在组件生命周期内必须保持稳定，不支持动态添加、移除或替换；`transition-duration`、`transition-delay`、`transition-timing-function` 支持动态更新。
+- CSS transition 的 `transition-property` 在首次渲染后不能更改。仅在首次过渡开始前或上一次过渡结束后，才能更新 `transition-duration`、`transition-delay` 和 `transition-timing-function`，包括 `transition` 简写中的对应值。过渡期间（包括延迟阶段）不支持更新这三项配置。
 
 ### text
 

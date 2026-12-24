@@ -338,7 +338,7 @@ RN 仅原生支持部分 CSS 简写属性，Mpx 分别在**编译时**和**运�
 
 - **过渡简写**：`transition`
   - 在运行时将 `transition` 字符串简写解析为动画配置，如 `transition: opacity 0.3s ease` → 解析出 `property`、`duration`、`timingFunction` 等参数
-  - 仅 `view` 组件支持。首次渲染须指定过渡属性并保持属性列表稳定，时长、延迟和缓动函数可动态更新。不支持 `all` 和 `step-start`、`step-end`、`steps()` 等阶梯时间函数
+  - 仅 `view` 组件支持。首次渲染须指定过渡属性并保持属性列表稳定，时长、延迟和缓动函数仅可在过渡开始前或结束后更新，延迟阶段也不支持更新。不支持 `all` 和 `step-start`、`step-end`、`steps()` 等阶梯时间函数
 - **间距多值语法**：`margin`、`padding` 的 2-4 值语法
   - 如 `margin: 10px 20px` → `marginTop: 10, marginRight: 20, marginBottom: 10, marginLeft: 20`
   - 单值语法 RN 原生支持，运行时不展开
@@ -478,7 +478,11 @@ Mpx 在 RN 平台支持以下动画方式：
 
 动画类型在首次渲染时确定，同一实例不能在 API 和 CSS transition 之间切换。自动检测时，只要声明了 `transition` 或 `transition-property`，即使没有时长，也优先于 API 动画。显式设置 `enable-animation="api"` 或 `enable-animation="transition"` 优先于自动检测，完整取值见 [view 扩展属性](./rn-template-reference.md#view)。
 
-首次渲染时须通过 `transition-property` 或 `transition` 简写指定过渡属性。即使设置了 `enable-animation="transition"`，后续也不能添加、移除或替换过渡属性。可动态更新时长、延迟和缓动函数，包括简写中对应的值。临时关闭过渡时将时长和延迟都设为 `0s`。
+首次渲染时须通过 `transition-property` 或 `transition` 简写指定过渡属性。即使设置了 `enable-animation="transition"`，后续也不能添加、移除或替换过渡属性。
+
+仅在首次过渡开始前或上一次过渡结束后，才能更新 `transition-duration`、`transition-delay` 和 `transition-timing-function`，包括 `transition` 简写中的对应值。过渡期间（包括延迟阶段）不支持更新这三项配置。如需临时关闭下一次过渡，保留属性名，将时长和延迟都设为 `0s`。
+
+配置了过渡时，即使时长为 `0s`，同一条 `transform` 声明中也暂不支持存在重复变换轴的组合，例如 `transform: translateX(10px) rotate(90deg) translateX(-10px)` 或者 `transform: scale(2) scaleX(0.5)`
 
 ```html
 <template>
@@ -656,7 +660,7 @@ this.dynamicStyle = {
 
 | 属性 | 类型 | 默认值 | 用途 |
 | --- | --- | --- | --- |
-| `transform` | `translate` \| `scale` \| `rotate`... | — | 变换函数列表。 |
+| `transform` | `translate` \| `scale` \| `rotate`... | — | 变换函数列表。配置过渡时，同一条声明中暂不支持存在重复变换轴的组合。 |
 | `transform-origin` | `length` \| `%` \| `keyword` | — | 变换原点。 |
 
 **不支持**：`translateZ`, `scaleZ`, `translate3d`, `scale3d`, `rotate3d`, `matrix3d`。
@@ -676,9 +680,9 @@ this.dynamicStyle = {
 | --- | --- | --- | --- |
 | `transition` | `property duration timing-function delay` | — | 过渡简写。 |
 | `transition-property` | `string` | — | 首次渲染时指定并保持稳定，不支持 `all`。 |
-| `transition-duration` | `time` | `0s` | 过渡持续时间，可动态更新。 |
-| `transition-delay` | `time` | `0s` | 过渡延迟时间，可动态更新。 |
-| `transition-timing-function` | `linear` \| `ease` \| `ease-in` \| `ease-out` \| `ease-in-out` \| `cubic-bezier` | — | 缓动函数，可动态更新。 |
+| `transition-duration` | `time` | `0s` | 过渡持续时间，仅可在过渡开始前或结束后更新。 |
+| `transition-delay` | `time` | `0s` | 过渡延迟时间，仅可在过渡开始前或结束后更新。 |
+| `transition-timing-function` | `linear` \| `ease` \| `ease-in` \| `ease-out` \| `ease-in-out` \| `cubic-bezier` | — | 缓动函数，仅可在过渡开始前或结束后更新。 |
 
 对 `translateX()`、`rotateY()` 等变换使用 `transition-property: transform`。`perspective` 和 `matrix` 仅更新样式，不参与动画
 

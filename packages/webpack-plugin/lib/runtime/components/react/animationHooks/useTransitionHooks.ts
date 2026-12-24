@@ -18,7 +18,6 @@ import {
   getTransformObj,
   getUnit,
   getInitialVal,
-  getTransitionValue,
   getAnimation,
   isTransform
 } from './utils'
@@ -98,7 +97,6 @@ function parseTransitionSingleProp (vals: string[], property: string) {
 // transition 解析
 function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
   let transitionData: AnimationDataType[] = []
-  let propertyCount = 0
   Object.entries(originalStyle).filter(arr => arr[0].includes('transition')).forEach(([prop, value]) => {
     if (value === undefined || value === null) return
     if (prop === 'transition') {
@@ -107,8 +105,7 @@ function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
           return Object.assign(map, subItem)
         }, {} as AnimationDataType)
       })
-      // 简写按索引合并，仅在提供了新的属性时扩展已有属性列表。
-      if (vals.length > propertyCount && vals.some(item => item.property)) propertyCount = vals.length
+      // console.log(`parseTransitionStyle ${prop}=${value}  formatVal=`, vals)
       if (transitionData.length) {
         transitionData = (vals.length > transitionData.length ? vals : transitionData).map((transitionItem, i) => {
           const valItem = vals[i] || {}
@@ -126,7 +123,6 @@ function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
       // transitionDuration transitionDelay 支持 0
       const isZeroTime = value === 0 && (prop === 'transitionDuration' || prop === 'transitionDelay')
       const vals = parseTransitionSingleProp(isZeroTime ? ['0s'] : parseValues(value, ','), prop)
-      if (prop === 'transitionProperty' && vals.length) propertyCount = vals.length
       // console.log(`parseTransitionStyle ${prop}=${value}  formatVal=`, vals)
       // formatVal [{"property": "transform"}, {"property": "marginLeft"}]
       if (transitionData.length) {
@@ -145,8 +141,7 @@ function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
       // transitionData.push(...vals)
     }
   })
-  // 合并时会复用末项，截断多余的时序，避免覆盖最后一个属性。
-  if (transitionData.length > propertyCount) transitionData.length = propertyCount
+  // console.log(`parseTransitionStyle transitionData=`, transitionData)
   // 从style 中解析的动画数据，结构如下：
   // transitionMap= {"marginLeft": {"delay": 0, "duration": 3000, "easing": []}, "transform": {"delay": 0, "duration": 3000, "easing": []}}
   const transitionMap = transitionData.reduce((acc, cur) => {
@@ -166,51 +161,18 @@ function parseTransitionStyle (originalStyle: ExtendedViewStyle) {
   return transitionMap
 }
 
-const transitionKeys = ['transition', 'transitionDuration', 'transitionTimingFunction', 'transitionDelay', 'transitionProperty'] as const
-
-function getTransitionPropertyKeys (map: TransitionMap): string {
-  return Object.keys(map).sort().join(',')
-}
-
 export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType) {
   // console.log(`useTransitionHooks, props=`, props)
   const { style: originalStyle = {}, transitionend } = props
   const originalTransform = originalStyle.transform
-  const lastStyleRef = useRef(originalStyle)
-  // transition 时序属性动态更新追踪
-  const lastTransitionStyleRef = useRef<Record<string, any>>(
-    transitionKeys.reduce((acc, key) => { acc[key] = originalStyle[key]; return acc }, {} as Record<string, any>)
-  )
-  const prevTransitionMapRef = useRef<TransitionMap | null>(null)
-  // ** 从 style 中获取动画数据(支持动态更新 transitionDuration/transitionDelay/transitionTimingFunction)
+  // style变更标识(首次render不执行)，初始值为0，首次渲染后为1
+  const animationDeps = useRef(0)
+  // 记录上次style map
+  // const lastStyleRef = useRef({} as {[propName: keyof ExtendedViewStyle]: number|string})
+  // ** 从 style 中获取动画数据
   const transitionMap = useMemo(() => {
-    const prevStyle = lastTransitionStyleRef.current
-    // 检测 transition 时序属性是否变化并更新
-    let hasChanged = false
-    transitionKeys.forEach(key => {
-      if (prevStyle[key] !== originalStyle[key]) {
-        hasChanged = true
-        prevStyle[key] = originalStyle[key]
-      }
-    })
-    // 时序属性未变化且非首次计算，跳过重新解析
-    if (!hasChanged && prevTransitionMapRef.current) {
-      return prevTransitionMapRef.current
-    }
-    const newTransitionMap = parseTransitionStyle(originalStyle)
-    if (!prevTransitionMapRef.current) {
-      // 首次计算
-      prevTransitionMapRef.current = newTransitionMap
-      return newTransitionMap
-    }
-    // 检测 transitionProperty 是否变化，变化时直接返回上一次的 transitionMap
-    if (getTransitionPropertyKeys(newTransitionMap) !== getTransitionPropertyKeys(prevTransitionMapRef.current)) {
-      error('[Mpx runtime error]: dynamic setting transitionProperty is not supported')
-      return prevTransitionMapRef.current
-    }
-    prevTransitionMapRef.current = newTransitionMap
-    return newTransitionMap
-  }, [originalStyle])
+    return parseTransitionStyle(originalStyle)
+  }, [])
   // ** style prop sharedValue  interpolateOutput: SharedValue<InterpolateOutput>
   const { shareValMap, animatedKeys, animatedStyleKeys } = useMemo(() => {
     // 记录需要执行动画的 propName
@@ -222,8 +184,6 @@ export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType
       // const { property } = transition || {}
       if (property === 'transform') {
         Object.keys(originalStyle.transform ? getTransformObj(originalStyle.transform!) : transformInitial).forEach((key) => {
-          // perspective matrix 等 transform 属性保留原始样式，不参与动画追踪
-          if (!isTransform(key)) return
           const defaultVal = getInitialVal(originalStyle, key)
           // console.log(`shareValMap property=${key} defaultVal=${defaultVal}`)
           valMap[key] = makeMutable(defaultVal)
@@ -231,7 +191,7 @@ export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType
           transforms.push(key)
         })
       } else if (hasOwn(transitionSupportedProperty, property)) {
-        const defaultVal = getTransitionValue(originalStyle, property)
+        const defaultVal = getInitialVal(originalStyle, property)
         // console.log(`shareValMap property=${property} defaultVal=${defaultVal}`)
         valMap[property] = makeMutable(defaultVal)
         animatedKeys.push(property)
@@ -239,7 +199,7 @@ export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType
       }
       // console.log('shareValMap = ', valMap)
       return valMap
-    }, {} as { [propName: keyof ExtendedViewStyle]: SharedValue<string|number|undefined> })
+    }, {} as { [propName: keyof ExtendedViewStyle]: SharedValue<string|number> })
     if (transforms.length) animatedStyleKeys.push(transforms)
     return {
       shareValMap,
@@ -250,14 +210,19 @@ export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType
   const runOnJSCallbackRef = useRef({})
   const runOnJSCallback = useRunOnJSCallback(runOnJSCallbackRef)
   // 根据 animation action 创建&驱动动画
-  function createAnimation (lastStyle: ExtendedViewStyle) {
+  function createAnimation () {
     let transformTransitionendDone = false
     animatedKeys.forEach(key => {
-      let toVal = getTransitionValue(originalStyle, key)
-      // 目标不变时保留原过渡（包括延迟阶段），新时序在下次目标变化时生效。
-      if (toVal === getTransitionValue(lastStyle, key)) return
-
+      // console.log(`createAnimation key=${key} originalStyle=`, originalStyle)
       const isTransformKey = isTransform(key)
+      let ruleV = originalStyle[key]
+      if (isTransformKey) {
+        const transform = getTransformObj(originalStyle.transform!)
+        ruleV = transform[key]
+      }
+      let toVal = ruleV !== undefined
+        ? ruleV
+        : transitionSupportedProperty[key]
       const shareVal = shareValMap[key].value
       const { delay = 0, duration, easing } = transitionMap[isTransformKey ? 'transform' : key]
       // 无过渡、无法插值或新目标等于当前帧时，取消旧动画并直接更新。
@@ -308,10 +273,13 @@ export default function useTransitionHooks<T, P> (props: AnimationHooksPropsType
   }
   // ** style 更新
   useEffect(() => {
-    const lastStyle = lastStyleRef.current
-    if (lastStyle === originalStyle) return
-    lastStyleRef.current = originalStyle
-    createAnimation(lastStyle)
+    // console.log('useEffect originalStyle animationDeps=', animationDeps.current, originalStyle)
+    // 首次不执行
+    if (!animationDeps.current) {
+      animationDeps.current = 1
+      return
+    }
+    createAnimation()
   }, [originalStyle])
   // ** 清空动画
   useEffect(() => {

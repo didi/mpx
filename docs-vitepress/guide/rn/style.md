@@ -1645,9 +1645,11 @@ object-fit: scale-down; /* 缩小显示 */
 
 ### CSS transition
 
-首次渲染时通过 `transition-property` 或 `transition` 简写指定过渡属性。同一实例不支持动态添加、移除或替换这些属性。可以动态更新 `transition-duration`、`transition-delay` 和 `transition-timing-function`，也可以更新简写中对应的值。
+首次渲染时通过 `transition-property` 或 `transition` 简写指定过渡属性。同一组件实例的过渡属性列表必须保持不变，不支持动态添加、移除或替换属性。
 
-例如，首次渲染时只声明过渡属性和初始值，后续通过 `wx:style` 同时更新时序和目标值。
+仅在首次过渡开始前或上一次过渡结束后，才能更新 `transition-duration`、`transition-delay` 和 `transition-timing-function`，包括 `transition` 简写中的对应值。过渡期间（包括延迟阶段）不支持更新这三项配置。
+
+例如，首次渲染时只声明过渡属性和初始值，触发首次过渡时通过 `wx:style` 同时设置时序和目标值。
 
 ```html
 <view style="transition-property: opacity; opacity: 1" wx:style="{{ dynamicStyle }}" />
@@ -1663,7 +1665,7 @@ this.dynamicStyle = {
 }
 ```
 
-临时关闭过渡时，保留属性名，将时长和延迟都设为 `0s`。仅将时长设为 `0s` 仍会保留已设置的延迟。
+如需临时关闭下一次过渡，保留属性名，将时长和延迟都设为 `0s`。仅将时长设为 `0s` 仍会保留已设置的延迟。
 
 ```js
 const dotTransition = computed(() => enableTransition.value
@@ -1672,6 +1674,7 @@ const dotTransition = computed(() => enableTransition.value
 ```
 
 > - 对 `translateX()`、`rotateY()` 等变换使用 `transition-property: transform`。`perspective` 和 `matrix` 仅更新样式，不参与插值。
+> - 配置了过渡时，即使时长为 `0s`，同一条 `transform` 声明中也暂不支持存在重复变换轴的组合，例如 `transform: translateX(10px) rotate(90deg) translateX(-10px)` 中的 `translateX()` 出现了两次。
 > - 过渡的起始值和目标值须使用相同类型的单位。例如，`margin-top` 可从 `10px` 过渡到 `100px`，也可从 `1%` 过渡到 `100%`，不支持从 `10px` 过渡到 `100%`。
 
 #### [transition](https://developer.mozilla.org/en-US/docs/Web/CSS/transition)

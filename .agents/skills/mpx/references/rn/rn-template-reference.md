@@ -160,7 +160,7 @@ Mustache 与指令的基准写法见 [数据绑定与指令](../base/template-re
 | `'transition'` | 显式选择 CSS transition，优先于自动检测。首次渲染时仍须通过 `transition-property` 或 `transition` 简写指定过渡属性。 |
 | `'animation'` | 识别为 CSS animation，但当前不支持，会提示错误且不启用动画渲染。 |
 
-动画类型在首次渲染时确定，同一实例不能从无动画切换为有动画，也不能在 API 与 CSS transition 之间切换。自动检测时，仅声明 `transition-property` 就会优先使用 CSS transition，即使同时传入了 `animation` 数据。过渡属性列表须保持稳定，时长、延迟和缓动函数可动态更新。
+动画类型在首次渲染时确定，同一实例不能从无动画切换为有动画，也不能在 API 与 CSS transition 之间切换。自动检测时，仅声明 `transition-property` 就会优先使用 CSS transition，即使同时传入了 `animation` 数据。首次渲染后不能更改过渡属性列表。时长、延迟和缓动函数仅可在过渡开始前或结束后更新，过渡期间（包括延迟阶段）不支持更新。
 
 ### text
 

@@ -74,7 +74,7 @@
 
 动画类型在首次渲染时确定，同一实例不能从无动画切换为有动画，也不能在 API 与 CSS transition 之间切换。自动检测时，仅声明 `transition-property` 就会优先使用 CSS transition，要使用 API 动画，可显式设置 `enable-animation="api"`。
 
-CSS transition 的过渡属性列表须保持稳定。时长、延迟和缓动函数可以动态更新，见[跨端动画示例](./style.md#cross-platform-animation)。
+CSS transition 的过渡属性列表在首次渲染后不能更改。时长、延迟和缓动函数仅可在首次过渡开始前或上一次过渡结束后更新，过渡期间（包括延迟阶段）不支持更新。见[跨端动画示例](./style.md#cross-platform-animation)。
 
 事件
 
