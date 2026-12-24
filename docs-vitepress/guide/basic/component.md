@@ -604,13 +604,16 @@ interface ComponentInstance {
 
 ### $forceUpdate
 
-无视数据响应特性强制更新视图，输出小程序时支持传入 data 参数，精确控制底层 setData 发送的数据。
+无视数据响应特性强制更新视图，输出小程序和 RN 时支持传入 `data` 与视图更新完成后的 `callback` 参数，用于写入数据并精确控制需要强制刷新的字段。
 
 ```ts
 interface ComponentInstance {
-  $forceUpdate(data?: Record<string, any>): void
+  $forceUpdate(callback?: () => void): void
+  $forceUpdate(data?: object, callback?: () => void): void
 }
 ```
+
+> 输出 Web 时，`$forceUpdate` 复用 Vue 原生实现，仅支持无参刷新，传入的 `data` 和 `callback` 会被忽略。如需在视图更新后执行回调，请直接修改响应式数据后配合 `nextTick(callback)` 或 `this.$nextTick(callback)` 使用。
 
 ### $nextTick
 
