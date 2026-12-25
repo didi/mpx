@@ -70,11 +70,6 @@ export interface StickyContextValue {
   unregisterStickyHeader: Function
 }
 
-export interface TextPassThroughContextValue {
-  textStyle?: TextStyle
-  pendingTextProps?: Record<string, any>
-}
-
 export const MovableAreaContext = createContext({ width: 0, height: 0 })
 
 export const FormContext = createContext<FormContextValue | null>(null)
@@ -89,7 +84,7 @@ export const PickerContext = createContext(null)
 
 export const VarContext = createContext({})
 
-export const TextPassThroughContext = createContext<TextPassThroughContextValue | null>(null)
+export const TextPassThroughContext = createContext<TextStyle | null>(null)
 
 export const IntersectionObserverContext = createContext<IntersectionObserver | null>(null)
 

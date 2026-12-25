@@ -4,10 +4,10 @@
 
 import { View } from 'react-native'
 import { JSX, forwardRef, ReactNode, useRef, useMemo, createElement } from 'react'
-import useNodesRef, { HandlerRef } from './useNodesRef'
+import { warn } from '@mpxjs/utils'
 import useInnerProps from './getInnerListeners'
 import { MovableAreaContext } from './context'
-import { useTransformStyle, wrapChildren, useLayout, extendObject } from './utils'
+import { useTransformStyle, wrapChildren, useLayout, extendObject, splitStyle, useTextPassThrough, useNodesRef, HandlerRef } from './utils'
 import Portal from './mpx-portal'
 
 interface MovableAreaProps {
@@ -17,12 +17,19 @@ interface MovableAreaProps {
   height?: number
   'enable-offset'?: boolean
   'enable-var'?: boolean | 'use'
+  'enable-text-pass-through'?: boolean
   'parent-width'?: number
   'parent-height'?: number
 }
 
 const _MovableArea = forwardRef<HandlerRef<View, MovableAreaProps>, MovableAreaProps>((props: MovableAreaProps, ref): JSX.Element => {
-  const { style = {}, 'enable-var': enableVar, 'parent-width': parentWidth, 'parent-height': parentHeight } = props
+  const {
+    style = {},
+    'enable-var': enableVar,
+    'enable-text-pass-through': enableTextPassThrough,
+    'parent-width': parentWidth,
+    'parent-height': parentHeight
+  } = props
 
   const {
     hasSelfPercent,
@@ -33,6 +40,13 @@ const _MovableArea = forwardRef<HandlerRef<View, MovableAreaProps>, MovableAreaP
     setWidth,
     setHeight
   } = useTransformStyle(style, { enableVar, parentWidth, parentHeight })
+
+  const { textStyle, backgroundStyle, innerStyle } = splitStyle(normalStyle)
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
+
+  if (backgroundStyle) {
+    warn('MovableArea does not support background image-related styles!')
+  }
 
   const movableViewRef = useRef(null)
   useNodesRef(props, ref, movableViewRef, {
@@ -52,7 +66,7 @@ const _MovableArea = forwardRef<HandlerRef<View, MovableAreaProps>, MovableAreaP
       props,
       layoutProps,
       {
-        style: extendObject({ height: contextValue.height, width: contextValue.width }, normalStyle, layoutStyle),
+        style: extendObject({ height: contextValue.height, width: contextValue.width }, innerStyle, layoutStyle),
         ref: movableViewRef
       }
     ),
@@ -67,7 +81,8 @@ const _MovableArea = forwardRef<HandlerRef<View, MovableAreaProps>, MovableAreaP
       props.children,
       {
         hasVarDec,
-        varContext
+        varContext,
+        textPassThrough
       }
     )
   ))

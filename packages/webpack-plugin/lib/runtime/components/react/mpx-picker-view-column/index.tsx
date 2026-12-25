@@ -1,8 +1,7 @@
 import React, { forwardRef, useRef, useState, useMemo, useEffect, useCallback, createElement } from 'react'
 import { GestureResponderEvent, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollView, StyleSheet, View } from 'react-native'
 import Reanimated, { AnimatedRef, useAnimatedRef, useScrollViewOffset } from 'react-native-reanimated'
-import { useTransformStyle, splitStyle, splitProps, useLayout, usePrevious, isAndroid, isIOS, isHarmony, extendObject, useTextPassThrough, wrapChildren } from '../utils'
-import useNodesRef, { HandlerRef } from '../useNodesRef'
+import { useTransformStyle, splitStyle, useLayout, usePrevious, isAndroid, isIOS, isHarmony, extendObject, useTextPassThrough, wrapChildren, useNodesRef, HandlerRef } from '../utils'
 import PickerIndicator from './pickerViewIndicator'
 import PickerMask from './pickerViewMask'
 import MpxPickerViewColumnItem from './pickerViewColumnItem'
@@ -56,8 +55,7 @@ const _PickerViewColumn = forwardRef<HandlerRef<ScrollView & View, ColumnProps>,
     setHeight
   } = useTransformStyle(style, { enableVar })
   const { textStyle } = splitStyle(normalStyle)
-  const { textProps } = splitProps(props)
-  const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
   const scrollViewRef = useAnimatedRef<Reanimated.ScrollView>()
   const offsetYShared = useScrollViewOffset(scrollViewRef as AnimatedRef<Reanimated.ScrollView>)
 

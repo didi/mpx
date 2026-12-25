@@ -44,6 +44,49 @@ describe('RN template support', () => {
     }, extraOptions))
   }
 
+  it.each(['ios', 'android', 'harmony'])('copies truncation bindings only to direct raw text in %s', (mode) => {
+    const output = compileReactTemplate(
+      '<view numberOfLines="{{lines}}" ellipsizeMode="tail">A<text>B</text>{{message}}<view>C</view></view>',
+      { mode }
+    )
+    expect(output).toContain('getComponent("mpx-view"), { numberOfLines: (lines), ellipsizeMode: "tail" }')
+    expect(output).toContain('getComponent("mpx-inline-text"), { numberOfLines: (lines), ellipsizeMode: "tail" },"A"')
+    expect(output).toContain('getComponent("mpx-inline-text"), { numberOfLines: (lines), ellipsizeMode: "tail" },(message)')
+    expect(output).toContain('getComponent("mpx-text"), null,"B"')
+    expect(output).toContain('getComponent("mpx-inline-text"), null,"C"')
+  })
+
+  it('preserves loop bindings, conditional attributes and raw text metadata', () => {
+    const output = compileReactTemplate(
+      '<button wx:for="{{items}}" id="btn" data-id="{{item.id}}" numberOfLines@ios="{{item.lines}}" ellipsizeMode="{{item.mode}}">{{item.title}}</button>'
+    )
+    expect(output).toContain('getComponent("mpx-inline-text"), { parentId: "btn", "data-id": (item.id)')
+    expect(output.match(/numberOfLines: \(item\.lines\)/g)).toHaveLength(2)
+    expect(output.match(/ellipsizeMode: \(item\.mode\)/g)).toHaveLength(2)
+  })
+
+  it('keeps container props even without raw text and preserves explicit text, input and custom props', () => {
+    const output = compileReactTemplate(
+      '<view is-simple numberOfLines="{{unused}}"><text numberOfLines="{{1}}">a</text><text is-simple ellipsizeMode="clip">b</text><input numberOfLines="{{2}}"/><textarea numberOfLines="{{3}}"/><custom-comp numberOfLines="{{4}}">slot</custom-comp></view>',
+      { usingComponentsInfo: { 'custom-comp': {} } }
+    )
+    expect(output).toContain('getComponent("mpx-simple-view"), { numberOfLines: (unused) }')
+    expect(output).toContain('getComponent("mpx-text"), { numberOfLines: (1) }')
+    expect(output).toContain('getComponent("mpx-simple-text"), { ellipsizeMode: "clip" }')
+    expect(output).toContain('getComponent("mpx-input"), { numberOfLines: (2) }')
+    expect(output).toContain('getComponent("mpx-textarea"), { numberOfLines: (3) }')
+    expect(output).toContain('getComponent("custom-comp"), { numberOfLines: (4) }')
+    expect(output).toContain('getComponent("mpx-inline-text"), { numberOfLines: (4) },"slot"')
+  })
+
+  it('copies truncation and event metadata to raw slot text of custom built-ins', () => {
+    const output = compileReactTemplate('<view id="box" data-id="{{id}}" numberOfLines="{{1}}" ellipsizeMode="tail">slot</view>', {
+      customBuiltInComponents: { view: 'custom-view' }
+    })
+    expect(output).toContain('getComponent("mpx-view"), { id: "box", "data-id": (id), numberOfLines: (1), ellipsizeMode: "tail" }')
+    expect(output).toContain('getComponent("mpx-inline-text"), { parentId: "box", "data-id": (id), numberOfLines: (1), ellipsizeMode: "tail" },"slot"')
+  })
+
   it('should preserve registered RN components for target-native templates', () => {
     const output = compileReactTemplate('<View><Text>native</Text></View>', {
       srcMode: 'ios',

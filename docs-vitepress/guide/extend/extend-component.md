@@ -52,7 +52,6 @@ Mpx 会根据当前编译的目标平台（wx/ali/web/ios/android/harmony），�
 | refresher-enabled       | Boolean     | false    | 开启自定义下拉刷新 |
 | refresher-triggered     | Boolean     | false    | 设置当前下拉刷新状态，true 表示已触发 |
 | show-scrollbar          | Boolean     | true     | 滚动条显隐控制 |
-| enable-item-exposure    | Boolean     | false    | 开启列表项曝光通知 |
 | item-exposure-threshold | Number      | 0        | 列表项露出比例达到多少后触发曝光通知，取值 0-100 |
 | simultaneous-handlers   | Array\<Object> | []    | RN 环境特有属性，允许多个手势同时识别和处理 |
 | wait-for                | Array\<Object> | []    | RN 环境特有属性，允许延迟激活处理某些手势 |
@@ -92,7 +91,9 @@ height: {
 
 #### item 曝光事件说明 {#section-list-item-exposure}
 
-开启 `enable-item-exposure` 后，section-list 会使用 RN 的 `onViewableItemsChanged` 追踪 `recycle-item`、`section-header`、`section-footer` 的可见状态；当某个 item 露出比例达到 `item-exposure-threshold` 时，通过 `binditemexposure` 批量通知业务。
+首次渲染时绑定 `binditemexposure` 即可开启曝光检测。列表项露出比例达到 `item-exposure-threshold` 时，`section-list` 会通过 `event.detail.items` 批量通知业务。
+
+> 旧属性 `enable-item-exposure` 已不再生效，即使设为 `false`，绑定事件也会开启曝光检测。升级时请移除该属性。
 
 ```js
 {
@@ -118,7 +119,7 @@ height: {
 - 会统计 `recycle-item`、`section-header`、`section-footer`，不统计 `list-header`、`list-footer`。
 - `section-header` 曝光统计仅支持 `enable-sticky=false` 场景；开启 `enable-sticky` 时暂不支持统计 `section-header` 曝光。
 - 同一个 item 达到阈值后不会在停留期间重复触发；当它划出列表可视区域后会重置本轮状态，再次划入并达到阈值时可再次触发。
-- `enable-item-exposure` 与 `item-exposure-threshold` 不支持运行时动态修改， 请在组件初始化时确定。
+- 首帧已绑定时，后续可移除或重新绑定监听。首帧未绑定时，同一实例不能中途首次绑定。`item-exposure-threshold` 在初始化时确定，不支持动态修改。
 
 ### 方法 {#section-list-methods}
 
@@ -149,6 +150,8 @@ height: {
   list-header-height="{{listHeaderHeight}}"
   use-list-header="{{true}}"
   enable-sticky="{{true}}"
+  item-exposure-threshold="{{50}}"
+  binditemexposure="onItemExposure"
 />
 <script>
   import mpx, { createPage, createComponent } from '@mpxjs/core'
@@ -199,6 +202,11 @@ height: {
         value: 50
       },
       listHeaderHeight: 100
+    },
+    methods: {
+      onItemExposure(event) {
+        console.log(event.detail.items)
+      }
     },
     onLoad() {
       this.height = mpx.getWindowInfo().windowHeight
