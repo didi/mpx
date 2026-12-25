@@ -54,7 +54,7 @@ import {
   NativeTouchEvent
 } from 'react-native'
 import { warn } from '@mpxjs/utils'
-import { useUpdateEffect, useTransformStyle, useLayout, extendObject, isAndroid, getDefaultAllowFontScaling, resolveTextFontSizePercentStyle, resolveTextLineHeightPercentStyle, useNodesRef, useTextareaLineChange, HandlerRef } from './utils'
+import { useUpdateEffect, useTransformStyle, useLayout, extendObject, isAndroid, getDefaultAllowFontScaling, resolveTextFontSizePercentStyle, resolveFontFamilyFallback, resolveTextLineHeightPercentStyle, useNodesRef, useTextareaLineChange, HandlerRef } from './utils'
 import useInnerProps, { getCustomEvent } from './getInnerListeners'
 import { FormContext, FormFieldValue, KeyboardAvoidContext, TextPassThroughContext } from './context'
 import Portal from './mpx-portal'
@@ -213,6 +213,7 @@ const Input = forwardRef<HandlerRef<TextInput, FinalInputProps>, FinalInputProps
   const inheritedStyle = useContext(TextPassThroughContext)
   resolveTextFontSizePercentStyle(normalStyle, inheritedStyle)
   const finalStyle = inheritedStyle ? extendObject({}, inheritedStyle, normalStyle) : normalStyle
+  resolveFontFamilyFallback(finalStyle)
   resolveTextLineHeightPercentStyle(finalStyle, inheritedStyle)
 
   const nodeRef = useRef(null)

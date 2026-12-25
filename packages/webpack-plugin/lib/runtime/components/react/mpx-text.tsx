@@ -8,7 +8,7 @@ import { Text, TextStyle, TextProps } from 'react-native'
 import { useRef, forwardRef, ReactNode, JSX, createElement, Children, useContext } from 'react'
 import Portal from './mpx-portal'
 import useInnerProps from './getInnerListeners'
-import { useTransformStyle, wrapChildren, useMergedTextStyle, extendObject, getDefaultAllowFontScaling, isStringChildren, splitStyle, resolveTextFontSizePercentStyle, resolveTextLineHeightPercentStyle, useNodesRef, HandlerRef } from './utils'
+import { useTransformStyle, wrapChildren, useMergedTextStyle, extendObject, getDefaultAllowFontScaling, isStringChildren, splitStyle, resolveTextFontSizePercentStyle, resolveFontFamilyFallback, resolveTextLineHeightPercentStyle, useNodesRef, HandlerRef } from './utils'
 import * as perf from '@mpxjs/perf'
 import { TextPassThroughContext } from './context'
 
@@ -102,6 +102,7 @@ const _Text = forwardRef<HandlerRef<Text, _TextProps>, _TextProps>((props, ref):
   const finalStyle = inheritedStyle
     ? extendObject({}, inheritedStyle, resolvedNormalStyle)
     : resolvedNormalStyle
+  resolveFontFamilyFallback(finalStyle)
   resolveTextLineHeightPercentStyle(finalStyle, inheritedStyle)
 
   const nodeRef = useRef(null)
