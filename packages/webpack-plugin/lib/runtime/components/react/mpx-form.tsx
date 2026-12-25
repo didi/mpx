@@ -6,10 +6,9 @@
  */
 import { View } from 'react-native'
 import { JSX, useRef, forwardRef, ReactNode, useMemo, createElement } from 'react'
-import useNodesRef, { HandlerRef } from './useNodesRef'
 import useInnerProps, { getCustomEvent } from './getInnerListeners'
 import { FormContext } from './context'
-import { useTransformStyle, splitProps, splitStyle, useLayout, wrapChildren, extendObject, useTextPassThrough } from './utils'
+import { useTransformStyle, splitStyle, useLayout, wrapChildren, extendObject, useTextPassThrough, useNodesRef, HandlerRef } from './utils'
 interface FormProps {
   style?: Record<string, any>
   children?: ReactNode
@@ -26,8 +25,7 @@ interface FormProps {
   bindreset?: (evt: Record<string, any>) => void
 }
 
-const _Form = forwardRef<HandlerRef<View, FormProps>, FormProps>((fromProps: FormProps, ref): JSX.Element => {
-  const { textProps, innerProps: props = {} } = splitProps(fromProps)
+const _Form = forwardRef<HandlerRef<View, FormProps>, FormProps>((props: FormProps, ref): JSX.Element => {
   const {
     style,
     'enable-var': enableVar,
@@ -46,7 +44,7 @@ const _Form = forwardRef<HandlerRef<View, FormProps>, FormProps>((fromProps: For
   } = useTransformStyle(style, { enableVar, parentWidth, parentHeight })
 
   const { textStyle, innerStyle = {} } = splitStyle(normalStyle)
-  const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
 
   const formRef = useRef(null)
   useNodesRef(props, ref, formRef, {

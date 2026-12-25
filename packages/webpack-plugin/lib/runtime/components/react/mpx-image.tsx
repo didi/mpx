@@ -26,8 +26,7 @@ import {
 import { hasOwn } from '@mpxjs/utils'
 import { LocalSvg, SvgCssUri } from 'react-native-svg/css'
 import useInnerProps, { getCustomEvent } from './getInnerListeners'
-import useNodesRef, { HandlerRef } from './useNodesRef'
-import { svgRegExp, useLayout, useTransformStyle, renderImage, extendObject, getImageLoadSize, isAndroid, hiddenStyle } from './utils'
+import { svgRegExp, useLayout, useTransformStyle, renderImage, extendObject, getImageLoadSize, isAndroid, hiddenStyle, useNodesRef, HandlerRef } from './utils'
 import Portal from './mpx-portal'
 import * as perf from '@mpxjs/perf'
 

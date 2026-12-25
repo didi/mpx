@@ -8,9 +8,8 @@ import PickerDate from './date'
 import PickerRegion from './region'
 import Portal from '../mpx-portal'
 import { FormContext, FormFieldValue, RouteContext } from '../context'
-import useNodesRef, { HandlerRef } from '../useNodesRef'
 import useInnerProps, { getCustomEvent } from '../getInnerListeners'
-import { extendObject, splitProps, splitStyle, useLayout, useTextPassThrough, useTransformStyle, wrapChildren } from '../utils'
+import { extendObject, splitStyle, useLayout, useTextPassThrough, useTransformStyle, wrapChildren, useNodesRef, HandlerRef } from '../utils'
 import { createPopupManager } from '../mpx-popup'
 import { EventType, LanguageCode, PickerMode, PickerProps } from './type'
 
@@ -112,9 +111,7 @@ const buttonTextMap: Record<LanguageCode, { cancel: string; confirm: string }> =
 }
 
 const Picker = forwardRef<HandlerRef<View, PickerProps>, PickerProps>(
-  (pickerProps: PickerProps, ref): React.JSX.Element => {
-    const { textProps, innerProps: splitInnerProps } = splitProps(pickerProps)
-    const props = (splitInnerProps || {}) as PickerProps
+  (props: PickerProps, ref): React.JSX.Element => {
     const {
       mode,
       value,
@@ -150,7 +147,7 @@ const Picker = forwardRef<HandlerRef<View, PickerProps>, PickerProps>(
       setHeight
     } = useTransformStyle(style, { enableVar, parentWidth, parentHeight })
     const { textStyle, backgroundStyle, innerStyle = {} } = splitStyle(normalStyle)
-    const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+    const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
 
     if (backgroundStyle) {
       warn('Picker does not support background image-related styles!')

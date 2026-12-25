@@ -2351,8 +2351,7 @@ function processText (el, options, meta) {
   }
 }
 
-// RN中裸文字需被Text包裹
-// 为了批量修改Text默认属性，如allowFontScaling，使用mpx-simple-text进行包裹
+// RN 中每个裸文本片段单独包裹，属性表达式由各自的 processAttrs 解析。
 function processWrapTextReact (el, options, meta) {
   const parent = el.parent
   const parentTag = parent.tag
@@ -2361,7 +2360,7 @@ function processWrapTextReact (el, options, meta) {
     wrapper.isBuiltIn = true
     const inheritAttrs = []
     parent.attrsList.forEach(({ name, value }) => {
-      if (/^data-/.test(name)) {
+      if (/^data-/.test(name) || name === 'numberOfLines' || name === 'ellipsizeMode') {
         inheritAttrs.push({
           name,
           value

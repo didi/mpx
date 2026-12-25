@@ -2,8 +2,7 @@ import { View } from 'react-native'
 import Animated, { useAnimatedStyle, interpolate, SharedValue } from 'react-native-reanimated'
 import { ReactNode, forwardRef, useRef, useContext, createElement } from 'react'
 import useInnerProps from './getInnerListeners'
-import useNodesRef, { HandlerRef } from './useNodesRef' // 引入辅助函数
-import { useTransformStyle, splitStyle, splitProps, wrapChildren, useLayout, extendObject, isHarmony, useTextPassThrough } from './utils'
+import { useTransformStyle, splitStyle, wrapChildren, useLayout, extendObject, isHarmony, useTextPassThrough, useNodesRef, HandlerRef } from './utils'
 import { SwiperContext } from './context'
 
 interface SwiperItemProps {
@@ -40,7 +39,6 @@ const _SwiperItem = forwardRef<HandlerRef<View, SwiperItemProps>, SwiperItemProp
   const step = contextValue.step || 0
   const scale = contextValue.scale || false
   const dir = contextValue.dir || 'x'
-  const { textProps } = splitProps(props)
   const nodeRef = useRef(null)
 
   const {
@@ -52,7 +50,7 @@ const _SwiperItem = forwardRef<HandlerRef<View, SwiperItemProps>, SwiperItemProp
     setHeight
   } = useTransformStyle(style, { enableVar })
   const { textStyle, innerStyle } = splitStyle(normalStyle)
-  const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
   useNodesRef(props, ref, nodeRef, {
     style: normalStyle
   })
