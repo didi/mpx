@@ -1628,15 +1628,18 @@ object-fit: scale-down; /* 缩小显示 */
 ## 跨端动画 {#cross-platform-animation}
 基础组件 view 支持 `createAnimation` API 和 CSS transition 两种动画形式：通过 `animation` 属性传入 API 动画数据，通过 class 或 style 设置 transition 样式。
 
-`enable-animation` 支持 boolean 和 string，完整取值见 [view 属性说明](./component.md#view)。使用 `"api"` / `"transition"` 可显式指定动画类型，优先于自动检测；`true` 默认选择 API 动画，但检测到 transition 样式时会优先选择 transition。未设置、`false` 或 `"none"` 时仍会自动检测，不会强制关闭已检测到的动画。`"animation"` 对应的 CSS animation 当前不支持。
+动画类型在首次渲染时确定，同一实例不能在 API 和 CSS transition 之间切换。自动检测时，只要样式中声明了 `transition` 或 `transition-property`，即使没有设置时长，也优先使用 CSS transition。需要优先使用 API 动画时，显式设置 `enable-animation="api"`。
 
-动画类型须在首次渲染时确定，同一实例不能从无动画切换为有动画，也不能在 API 与 transition 之间切换。首次没有 transition、后续才动态添加时，应从首次渲染起设置 `enable-animation="transition"`，不能用 `true` 代替；动画数据或样式应与声明的类型匹配。
+`enable-animation="transition"` 只指定动画类型，首次渲染时仍须声明过渡属性。完整取值见 [view 属性说明](./component.md#view)。
 
 ### createAnimation 动画API {#create-animation-api}
+
 创建一个动画实例 animation，调用实例的方法来描述动画，最后通过动画实例的 export 方法导出动画数据传递给组件的 animation 属性。
 详情参考以下动画部分微信小程序文档，以下仅描述支持能力有差异部分：
+
 #### [wx.createAnimation](https://developers.weixin.qq.com/miniprogram/dev/api/ui/animation/wx.createAnimation.html)
 - 参数 timingFunction 不支持 step-start 和 step-end
+
 #### [动画实例 animation](https://developers.weixin.qq.com/miniprogram/dev/api/ui/animation/Animation.html) {#animation-instance}
 - translateZ() 不支持
 - translate3d() 不支持
@@ -1648,8 +1651,35 @@ object-fit: scale-down; /* 缩小显示 */
 - animation.matrix3d() 不支持
 
 ### CSS transition
-CSS transition 动画至少需要设置动画时长和动画属性，可通过单独属性 transition-property 和 transition-property 设置，也可以通过 transition 缩写设置
->重要提示：transition 支持设置百分比，如 ```marginTop: 1%;marginTop: 100%;```；要注意的是起始值和结束值需设置为同一类型，同为px或者同为百分比， 支持 ```marginTop: 10px;marginTop: 100px; ```，**不支持 ```marginTop: 10px; marginTop: 100%;```**
+
+首次渲染时通过 `transition-property` 或 `transition` 简写指定过渡属性。同一实例不支持动态添加、移除或替换这些属性。可以动态更新 `transition-duration`、`transition-delay` 和 `transition-timing-function`，也可以更新简写中对应的值。
+
+例如，首次渲染时只声明过渡属性和初始值，后续通过 `wx:style` 同时更新时序和目标值。
+
+```html
+<view style="transition-property: opacity; opacity: 1" wx:style="{{ dynamicStyle }}" />
+```
+
+```js
+// dynamicStyle 在 data 中初始化为 {}，在更新方法中执行以下赋值
+this.dynamicStyle = {
+  transitionDuration: '300ms',
+  transitionDelay: '100ms',
+  transitionTimingFunction: 'linear',
+  opacity: 0.5
+}
+```
+
+临时关闭过渡时，保留属性名，将时长和延迟都设为 `0s`。仅将时长设为 `0s` 仍会保留已设置的延迟。
+
+```js
+const dotTransition = computed(() => enableTransition.value
+  ? 'transition: transform 0.5s ease-out 0.1s'
+  : 'transition: transform 0s ease-out 0s')
+```
+
+> - 对 `translateX()`、`rotateY()` 等变换使用 `transition-property: transform`。`perspective` 和 `matrix` 仅更新样式，不参与插值。
+> - 过渡的起始值和目标值须使用相同类型的单位。例如，`margin-top` 可从 `10px` 过渡到 `100px`，也可从 `1%` 过渡到 `100%`，不支持从 `10px` 过渡到 `100%`。
 
 #### [transition](https://developer.mozilla.org/en-US/docs/Web/CSS/transition)
 ```css
@@ -1667,19 +1697,20 @@ transition: margin-right 4s ease-in-out 1s;
 transition: margin-right 4s, color 1s;
 ```
 ```css
-/**** 需配合 transition-property 使用*/
-/* transition 未定义 property 时需配合 transition-property 使用，否则仅设置duration、timingFunciton等参数实际动画不生效 */
+/* 简写中省略属性名时，需同时声明 transition-property */
 transition: 200ms linear 50ms;
-transition: 2s, 1s;
+transition-property: opacity;
 ```
 ```css
 /**** 不支持：property 不支持设置为 all  */
 transition: all 0.5s ease-out
 ```
+
 #### [transition-property](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-property)
+
 不支持设置为 all，不支持自定义
 > 支持的 property 合集有：
-> rotateX rotateY rotateZ scaleX scaleY skewX skewY translateX translateY opacity backgroundColor width height top right bottom left color borderColor borderBottomColor borderLeftColor borderRightColor borderTopColor borderTopLeftRadius borderTopRightRadius borderBottomLeftRadius borderBottomRightRadius borderRadius borderBottomWidth borderLeftWidth borderRightWidth borderTopWidth borderWidth margin marginBottom marginLeft marginRight marginTop maxHeight maxWidth minHeight minWidth padding paddingBottom paddingLeft paddingRight paddingTop
+> transform（包括 rotateX rotateY rotateZ scaleX scaleY skewX skewY translateX translateY）opacity backgroundColor width height top right bottom left color borderColor borderBottomColor borderLeftColor borderRightColor borderTopColor borderTopLeftRadius borderTopRightRadius borderBottomLeftRadius borderBottomRightRadius borderRadius borderBottomWidth borderLeftWidth borderRightWidth borderTopWidth borderWidth margin marginBottom marginLeft marginRight marginTop maxHeight maxWidth minHeight minWidth padding paddingBottom paddingLeft paddingRight paddingTop
 ```css
 /**** 支持 */
 transition-property: height;
@@ -1700,7 +1731,9 @@ transition-property: revert;
 transition-property: revert-layer;
 transition-property: unset;
 ```
+
 #### [transition-duration](https://developer.mozilla.org/zh-CN/docs/Web/CSS/transition-duration)
+
 ```css
 /**** 支持 */
 transition-duration: 6s;
@@ -1708,27 +1741,42 @@ transition-duration: 120ms;
 transition-duration: 1s, 15s;
 transition-duration: 10s, 30s, 230ms;
 ```
+
 #### [transition-delay](https://developer.mozilla.org/zh-CN/docs/Web/CSS/transition-delay)
+
 ```css
 /**** 支持 */
 transition-delay: 3s;
 transition-delay: 2s, 4ms;
 ```
+
 #### [transition-behavior](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-behavior)
+
 不支持
+
 #### [transition-timing-function](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-timing-function)
+
 仅支持 ease、ease-in、ease-out、ease-in-out、linear、cubic-bezier()，不支持 step-start、step-end、steps()
 
 ### CSS animation
+
 暂不支持
 
 ### 动画监听事件 {#animation-event-listener}
+
 #### transitionend
+
 - CSS transition 结束或 wx.createAnimation 结束一个阶段时触发
 - 不属于冒泡事件，需要绑定在真正发生了动画的节点上才会生效
+
 #### animationstart
+
 暂不支持
+
 #### animationiteration
+
 暂不支持
+
 #### animationend
+
 暂不支持

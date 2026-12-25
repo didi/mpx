@@ -708,7 +708,7 @@ Mpx 输出 RN 内置支持了大部分常用的基础组件，详情见下方文
 | hover-stay-time | number | `400` | 手指松开后点击态保留时间，单位毫秒 |
 | animation | object |  | 传递动画的实例， 可配合 mpx.createAnimation 方法一起使用 |
 | enable-background | boolean | `false ` | RN 环境特有属性，是否要开启 background-image、background-size 和 background-position 的相关计算或渲染，请根据实际情况开启 |
-| enable-animation | boolean | `false` | RN 环境特有属性，开启要开启动画渲染，请根据实际情况开启 |
+| enable-animation | boolean \| string | `false` | 可用 `"api"` 或 `"transition"` 显式指定动画类型。布尔值 `true` 默认选择 API 动画，但遇到 `transition` 或 `transition-property` 时优先使用 CSS transition |
 | enable-fast-image | boolean | `true` | RN 环境特有属性，渲染背景图片时默认使用 `@d11/react-native-fast-image`，设为 `false` 时使用 React Native 原生 `Image` |
 | is-simple | - | - | RN 环境特有标记，设置后将使用简单版本的 view 组件渲染，该组件不包含 css var、calc、ref 等拓展功能，但性能更优，请根据实际情况设置 |
 
@@ -724,7 +724,9 @@ Mpx 输出 RN 内置支持了大部分常用的基础组件，详情见下方文
 - 如果从未使用背景图或动画，请不要开启 `enable-background` 或 `enable-animation` 属性，会有一定的性能消耗。
 - 若开启`enable-background`需要给当前 view 组件设置一个唯一 key。
 - `background-image`、`background-size`、`background-position` 等背景图相关 css 属性，仅 view 组件支持
-- 出于性能考虑，view 的样式增强能力（如 `enable-background`、`enable-animation`）采用按需启用策略。view 组件仅在**首次**渲染时检测样式并决定是否开启对应能力。由于 React Hooks 的一致性约束，增强能力无法在后续更新阶段再动态启用，因此当组件生命周期内**可能**使用相关能力时，需在首次渲染时**显式声明**启用，比如 <span v-pre>`enable-animation="{{ true }}"`</span>。
+- 背景能力和动画类型在首次渲染时确定。后续才使用背景图时，首次设置 <span v-pre>`enable-background="{{true}}"`</span>。后续才传入 API 动画数据时，首次设置 `enable-animation="api"`。自动检测时，仅声明 `transition-property` 就会优先使用 CSS transition，即使同时传入了 `animation` 数据。
+- 即使设置了 `enable-animation="transition"`，首次渲染时仍须通过 `transition-property` 或 `transition` 简写指定过渡属性。
+- CSS Transition 的 `transition-property` 在组件生命周期内必须保持稳定，不支持动态添加、移除或替换；`transition-duration`、`transition-delay`、`transition-timing-function` 支持动态更新。
 
 ### text
 

@@ -287,7 +287,7 @@ RN 不支持 `:active`，改用 `hover-class`，支持 `view`、`button`、`navi
 | CSS 变量 | 所有基础组件 | 声明 `--*` 或使用 `var(...)` | 仅动态使用 `var(...)`：`enable-var="use"`；首次无声明但后续需要新增 `--*`：`enable-var="{{true}}"`，即使首次已有变量使用也需预留声明能力 |
 | 文本样式透传 | 支持透传的容器组件 | `color`、`letter-spacing`、`line-height`、`include-font-padding`、`writing-direction`、`font-*`、`text-*` | `enable-text-pass-through="{{true}}"` |
 | 背景图像 | `view`、`cover-view`、`navigator` | `background-image`、`background-size`、`background-repeat`、`background-position` 或包含它们的 `background` 简写 | `enable-background="{{true}}"`；仅 `background-color` 不计入 |
-| 动画 | `view`、`cover-view`、`navigator` | 模板 `animation` 属性或 `transition` 样式 | 分别用 `enable-animation="api"` / `enable-animation="transition"`；同一实例不切换类型，CSS `animation` 不支持 |
+| 动画 | `view` | 模板 `animation` 属性或 `transition`、`transition-property` 样式 | 后续才传入 API 动画数据时，首次设置 `enable-animation="api"`。CSS transition 须在首次渲染时指定过渡属性并保持列表稳定，时序可动态更新。同一实例不切换类型，CSS `animation` 不支持 |
 
 仅属性值变化且能力类型始终存在时无需预声明；`enable-fast-image`、`background-color`、普通布局样式不属于上述条件。`text` 无需预声明文本透传。
 

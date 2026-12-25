@@ -67,12 +67,14 @@
 | 值 | 行为 |
 | --- | --- |
 | 未设置、`false`、`'none'` | 按样式和 `animation` 属性自动检测动画类型，不会强制关闭已检测到的动画。 |
-| `true` | 默认选择 `createAnimation` API 动画；若同时检测到 transition 样式，则优先选择 transition。 |
+| `true` | 默认选择 `createAnimation` API 动画。声明了 `transition` 或 `transition-property` 时，优先选择 CSS transition。 |
 | `'api'` | 显式选择 `createAnimation` API 动画，优先于样式自动检测，需配合 `animation` 属性传入动画数据。 |
-| `'transition'` | 显式选择 CSS transition 动画，优先于自动检测，需配合 transition 样式。 |
+| `'transition'` | 显式选择 CSS transition，优先于自动检测。首次渲染时仍须通过 `transition-property` 或 `transition` 简写指定过渡属性。 |
 | `'animation'` | 识别为 CSS animation，但当前不支持，会提示错误且不启用动画渲染。 |
 
-动画类型在首次渲染时确定，同一实例不能从无动画切换为有动画，也不能在 API 与 transition 之间切换。首次没有 transition、后续才动态添加时，应从首次渲染起设置 `enable-animation="transition"`；`true` 不能代替此预声明。
+动画类型在首次渲染时确定，同一实例不能从无动画切换为有动画，也不能在 API 与 CSS transition 之间切换。自动检测时，仅声明 `transition-property` 就会优先使用 CSS transition，要使用 API 动画，可显式设置 `enable-animation="api"`。
+
+CSS transition 的过渡属性列表须保持稳定。时长、延迟和缓动函数可以动态更新，见[跨端动画示例](./style.md#cross-platform-animation)。
 
 事件
 
@@ -85,7 +87,7 @@
 > - 如果从未使用背景图或动画，请不要开启 `enable-background` 或 `enable-animation` 属性，会有一定的性能消耗。
 > - 若开启`enable-background`需要给当前 view 组件设置一个唯一 key。
 > - `background-image`、`background-size`、`background-position` 等背景图相关 css 属性，仅 view 组件支持
-> - view 的背景与动画能力需在**首次**渲染时确定。后续可能使用背景图时，首次设置 <span v-pre>`enable-background="{{true}}"`</span>；后续可能使用动画时，按类型预声明 `enable-animation="api"` 或 `enable-animation="transition"`，不要将布尔值 `true` 当作通用动画开关。
+> - 后续才使用背景图时，首次设置 <span v-pre>`enable-background="{{true}}"`</span>。后续才传入 API 动画数据时，首次设置 `enable-animation="api"`。
 
 ### text
 文本。
