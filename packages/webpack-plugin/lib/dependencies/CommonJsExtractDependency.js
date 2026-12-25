@@ -1,5 +1,4 @@
-const ModuleDependency = require('webpack/lib/dependencies/ModuleDependency')
-const makeSerializable = require('webpack/lib/util/makeSerializable')
+const { ModuleDependency, makeSerializable } = require('../utils/webpack-compat')
 
 class CommonJsExtractDependency extends ModuleDependency {
   constructor (request, range) {

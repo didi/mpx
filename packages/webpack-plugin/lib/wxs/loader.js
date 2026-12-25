@@ -1,8 +1,9 @@
-const NodeTargetPlugin = require('webpack/lib/node/NodeTargetPlugin')
-const EntryPlugin = require('webpack/lib/EntryPlugin')
-const LazySet = require('webpack/lib/util/LazySet')
-const LimitChunkCountPlugin = require('webpack/lib/optimize/LimitChunkCountPlugin')
-const FlagEntryExportAsUsedPlugin = require('webpack/lib/FlagEntryExportAsUsedPlugin')
+const webpack = require('webpack')
+const { EntryPlugin } = webpack
+const { NodeTargetPlugin } = webpack.node
+const { LazySet } = webpack.util
+const { LimitChunkCountPlugin } = webpack.optimize
+const { FlagEntryExportAsUsedPlugin } = require('../utils/webpack-compat')
 const path = require('path')
 const WxsPlugin = require('./WxsPlugin')
 const RecordResourceMapDependency = require('../dependencies/RecordResourceMapDependency')

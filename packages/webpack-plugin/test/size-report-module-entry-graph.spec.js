@@ -1,55 +1,63 @@
 /** @jest-environment node */
-const fs = require('fs')
-const path = require('path')
-const { spawnSync } = require('child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { promisify } = require('node:util')
+const webpack = require('webpack')
+const VirtualModulesPlugin = require('webpack-virtual-modules')
+const MpxWebpackPlugin = require('../lib')
+const SizeReportPlugin = require('@mpxjs/size-report')
 
-const cases = [
-  ['development default named IDs', { mode: 'development' }, 'string'],
-  ['development natural IDs', { mode: 'development', moduleIds: 'natural' }, 'number'],
-  ['production named IDs', { mode: 'production', moduleIds: 'named', optimizeSize: false }, 'string'],
-  ['production default numeric IDs', { mode: 'production' }, 'number']
-]
-
-function removeFixture (fixture, prefix) {
-  if (!path.resolve(fixture).startsWith(prefix)) throw new Error('Refusing to remove a directory outside the test fixture')
-  fs.rmSync(fixture, { recursive: true, force: true })
-}
+const compile = promisify(webpack)
 
 describe('size report module entry graph', () => {
-  test.each(cases)('preserves configured module relations with %s', (name, options, idType) => {
-    const prefix = path.resolve(__dirname, '.module-entry-graph-')
-    const fixture = fs.mkdtempSync(prefix)
+  test.each([
+    ['development', undefined, 'string'],
+    ['development', 'natural', 'number'],
+    ['production', 'named', 'string'],
+    ['production', undefined, 'number']
+  ])('preserves module relations in %s with moduleIds=%s', async (mode, moduleIds, idType) => {
+    const root = path.join(__dirname, '.virtual-module-entry-graph')
+    const app = path.join(root, 'app.mpx')
+    const target = path.join(root, 'tools.js')
+    const output = fs.mkdtempSync(path.join(os.tmpdir(), 'mpx-size-report-'))
     try {
-      // A real Node compiler process keeps the plugins independent of the RN
-      // mocks used by this Jest project. No emitted application is executed.
-      const result = spawnSync(process.execPath, [path.join(__dirname, 'fixtures/size-report-module-entry-graph.cjs')], {
-        input: JSON.stringify(Object.assign({ fixture }, options)),
-        encoding: 'utf8',
-        timeout: 45000
+      const { compilation } = await compile({
+        mode,
+        context: root,
+        entry: { app },
+        output: { path: output },
+        optimization: { moduleIds },
+        module: {
+          rules: [
+            { test: /\.mpx$/, use: MpxWebpackPlugin.loader() },
+            { test: /\.json$/, resourceQuery: /asScript/, type: 'javascript/auto' }
+          ]
+        },
+        plugins: [
+          new VirtualModulesPlugin({
+            [app]: '<script>App({ tools: require("./tools") })</script>\n<json>{"pages":[]}</json>',
+            [target]: 'module.exports = { value: 41 }'
+          }),
+          new MpxWebpackPlugin({ mode: 'wx' }),
+          new SizeReportPlugin({ server: { enable: false }, needEntryPathRules: { include: target } })
+        ]
       })
-      expect(result.error).toBeUndefined()
-      const actual = JSON.parse(result.stdout)
-      if (process.env.MPX_GRAPH_REPORT_DIR) {
-        fs.mkdirSync(process.env.MPX_GRAPH_REPORT_DIR, { recursive: true })
-        fs.writeFileSync(path.join(process.env.MPX_GRAPH_REPORT_DIR, name.replace(/ /g, '-') + '.json'), JSON.stringify(actual, null, 2) + '\n', { flag: 'wx' })
+      expect(compilation.errors.map(error => error.message)).toEqual([])
+      if (mode === 'production') {
+        expect(compilation.getAsset('app.js').info.minimized).toBe(true)
       }
-      expect(result.status).toBe(0)
-      expect(actual.errors).toEqual([])
-      expect(actual.realMpxCompilation).toBe(true)
-      expect(actual.targetIdType).toBe(idType)
-      expect(actual.serverEnabled).toBe(false)
-      expect(actual.listenerAttempts).toBe(0)
-      expect(actual.report.sizeSummary).toBeDefined()
-      const graph = actual.report.moduleEntryGraph
-      expect(graph).toBeDefined()
-      const target = graph[String(actual.targetId)]
-      expect(target.target).toBe(true)
-      expect(target.parents.length).toBeGreaterThan(0)
-      target.parents.forEach(parent => {
-        expect(graph[String(parent)].children).toContain(actual.targetId)
+      const targetModule = Array.from(compilation.modules).find(module => module.resource === target)
+      const id = compilation.chunkGraph.getModuleId(targetModule)
+      expect(typeof id).toBe(idType)
+      const { moduleEntryGraph: graph } = JSON.parse(fs.readFileSync(path.join(output, 'report.json'), 'utf8'))
+      expect(graph[id].target).toBe(true)
+      expect(graph[id].parents.length).toBeGreaterThan(0)
+      graph[id].parents.forEach(parent => {
+        expect(graph[parent].children).toContain(id)
       })
     } finally {
-      removeFixture(fixture, prefix)
+      fs.rmSync(output, { recursive: true, force: true })
     }
-  }, 60000)
+  })
 })

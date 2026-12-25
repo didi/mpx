@@ -1,5 +1,4 @@
-const Template = require('webpack/lib/Template')
-const RuntimeModule = require('webpack/lib/RuntimeModule')
+const { Template, RuntimeModule } = require('webpack')
 
 const RetryRuntimeGlobal = '__webpack_require__.mpxR'
 

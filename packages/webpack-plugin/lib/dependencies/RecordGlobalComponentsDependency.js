@@ -1,5 +1,4 @@
-const NullDependency = require('webpack/lib/dependencies/NullDependency')
-const makeSerializable = require('webpack/lib/util/makeSerializable')
+const { NullDependency, makeSerializable } = require('../utils/webpack-compat')
 
 class RecordGlobalComponentsDependency extends NullDependency {
   constructor (globalComponents, globalComponentsInfo, context) {

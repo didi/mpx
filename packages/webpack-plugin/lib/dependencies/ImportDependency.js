@@ -1,6 +1,4 @@
-const Dependency = require('webpack/lib/Dependency')
-const makeSerializable = require('webpack/lib/util/makeSerializable')
-const ModuleDependency = require('webpack/lib/dependencies/ModuleDependency')
+const { Dependency, ModuleDependency, makeSerializable } = require('../utils/webpack-compat')
 const { RetryRuntimeGlobal } = require('./RetryRuntimeModule')
 
 class ImportDependency extends ModuleDependency {
@@ -76,16 +74,17 @@ ImportDependency.Template = class ImportDependencyTemplate extends (
     )
     let content = runtimeTemplate.moduleNamespacePromise({
       chunkGraph,
-      block: block,
+      block,
       module: /** @type {Module} */ (moduleGraph.getModule(dep)),
       request: dep.request,
       strict: /** @type {BuildMeta} */ (module.buildMeta).strictHarmonyModule,
+      dependency: dep,
       message: 'import()',
       runtimeRequirements
     })
-    // replace fakeType by 9 to fix require.async to commonjs2 module like 'module.exports = function(){...}'
-    content = content.replace(/(__webpack_require__\.t\.bind\(.+,\s*)(\d+)(\s*\))/, (_, p1, p2, p3) => {
-      return p1 + '9' + p3
+    // webpack 可能直接调用 .t 或使用 .t.bind。仅在参数为模块 ID 时用模式 9 返回原始 CommonJS 导出。
+    content = content.replace(/(__webpack_require__\.t(?:\.bind)?\(.+,\s*)(\d+)(?=\s*\))/, (match, prefix, mode) => {
+      return (mode & 1) ? prefix + '9' : match
     })
 
     // require.async 的场景且配置了重试次数才注入 RetryRuntimeModule

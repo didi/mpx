@@ -1,6 +1,5 @@
 const path = require('path')
-const NullDependency = require('webpack/lib/dependencies/NullDependency')
-const makeSerializable = require('webpack/lib/util/makeSerializable')
+const { NullDependency, makeSerializable } = require('../utils/webpack-compat')
 
 class RequireExternalDependency extends NullDependency {
   constructor (range, url) {

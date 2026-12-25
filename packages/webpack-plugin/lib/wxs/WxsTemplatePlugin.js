@@ -1,9 +1,9 @@
 const config = require('../config')
-const { ConcatSource } = require('webpack').sources
-const JavascriptModulesPlugin = require('webpack/lib/javascript/JavascriptModulesPlugin')
-const RuntimeGlobals = require('webpack/lib/RuntimeGlobals')
-const HelperRuntimeModule = require('webpack/lib/runtime/HelperRuntimeModule')
-const Template = require('webpack/lib/Template')
+const webpack = require('webpack')
+const { ConcatSource } = webpack.sources
+const { JavascriptModulesPlugin } = webpack.javascript
+const { RuntimeGlobals, Template } = webpack
+const { HelperRuntimeModule } = require('../utils/webpack-compat')
 
 class MakeNamespaceObjectRuntimeModule extends HelperRuntimeModule {
   constructor () {

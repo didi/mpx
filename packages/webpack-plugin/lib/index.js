@@ -2,39 +2,39 @@
 
 require('./init')
 const path = require('path')
-const { ConcatSource, RawSource } = require('webpack').sources
+const webpack = require('webpack')
+const {
+  NormalModule,
+  EntryPlugin,
+  AsyncDependenciesBlock,
+  ProvidePlugin,
+  DefinePlugin,
+  ExternalsPlugin,
+  RuntimeGlobals,
+  ExternalModule
+} = webpack
+const { ConcatSource, RawSource } = webpack.sources
+const { JavascriptModulesPlugin } = webpack.javascript
+const { SplitChunksPlugin } = webpack.optimize
+const { NullFactory, FileSystemInfo, FlagEntryExportAsUsedPlugin } = require('./utils/webpack-compat')
 const ResolveDependency = require('./dependencies/ResolveDependency')
 const InjectDependency = require('./dependencies/InjectDependency')
 const ReplaceDependency = require('./dependencies/ReplaceDependency')
-const NullFactory = require('webpack/lib/NullFactory')
 const CommonJsVariableDependency = require('./dependencies/CommonJsVariableDependency')
 const CommonJsAsyncDependency = require('./dependencies/CommonJsAsyncDependency')
 const CommonJsExtractDependency = require('./dependencies/CommonJsExtractDependency')
-const NormalModule = require('webpack/lib/NormalModule')
-const EntryPlugin = require('webpack/lib/EntryPlugin')
-const JavascriptModulesPlugin = require('webpack/lib/javascript/JavascriptModulesPlugin')
-const FlagEntryExportAsUsedPlugin = require('webpack/lib/FlagEntryExportAsUsedPlugin')
-const FileSystemInfo = require('webpack/lib/FileSystemInfo')
 const ImportDependency = require('./dependencies/ImportDependency')
-const AsyncDependenciesBlock = require('webpack/lib/AsyncDependenciesBlock')
-const ProvidePlugin = require('webpack/lib/ProvidePlugin')
 const normalize = require('./utils/normalize')
 const toPosix = require('./utils/to-posix')
 const addQuery = require('./utils/add-query')
 const hasOwn = require('./utils/has-own')
 const { every } = require('./utils/set')
-const DefinePlugin = require('webpack/lib/DefinePlugin')
-const ExternalsPlugin = require('webpack/lib/ExternalsPlugin')
 const AddModePlugin = require('./resolver/AddModePlugin')
 const AddEnvPlugin = require('./resolver/AddEnvPlugin')
 const PackageEntryPlugin = require('./resolver/PackageEntryPlugin')
 const DynamicRuntimePlugin = require('./resolver/DynamicRuntimePlugin')
 const FixDescriptionInfoPlugin = require('./resolver/FixDescriptionInfoPlugin')
 const ExtendComponentsPlugin = require('./resolver/ExtendComponentsPlugin')
-// const CommonJsRequireDependency = require('webpack/lib/dependencies/CommonJsRequireDependency')
-// const HarmonyImportSideEffectDependency = require('webpack/lib/dependencies/HarmonyImportSideEffectDependency')
-// const RequireHeaderDependency = require('webpack/lib/dependencies/RequireHeaderDependency')
-// const RemovedModuleDependency = require('./dependencies/RemovedModuleDependency')
 const AppEntryDependency = require('./dependencies/AppEntryDependency')
 const RecordPageConfigMapDependency = require('./dependencies/RecordPageConfigsMapDependency')
 const RecordResourceMapDependency = require('./dependencies/RecordResourceMapDependency')
@@ -47,7 +47,6 @@ const RemoveEntryDependency = require('./dependencies/RemoveEntryDependency')
 const RecordLoaderContentDependency = require('./dependencies/RecordLoaderContentDependency')
 const RecordRuntimeInfoDependency = require('./dependencies/RecordRuntimeInfoDependency')
 const RequireExternalDependency = require('./dependencies/RequireExternalDependency')
-const SplitChunksPlugin = require('webpack/lib/optimize/SplitChunksPlugin')
 const fixRelative = require('./utils/fix-relative')
 const parseRequest = require('./utils/parse-request')
 const { transSubpackage } = require('./utils/trans-async-sub-rules')
@@ -77,9 +76,7 @@ const isEmptyObject = require('./utils/is-empty-object')
 const DynamicPlugin = require('./resolver/DynamicPlugin')
 const { isReact, isWeb } = require('./utils/env')
 const VirtualModulesPlugin = require('webpack-virtual-modules')
-const RuntimeGlobals = require('webpack/lib/RuntimeGlobals')
 const LoadAsyncChunkModule = require('./react/LoadAsyncChunkModule')
-const ExternalModule = require('webpack/lib/ExternalModule')
 const { RetryRuntimeModule, RetryRuntimeGlobal } = require('./dependencies/RetryRuntimeModule')
 const checkVersionCompatibility = require('./utils/check-core-version-match')
 const { startFSStripForCss, registerStripCompilation } = require('./style-compiler/strip-conditional')

@@ -1,6 +1,4 @@
-const ModuleDependency = require('webpack/lib/dependencies/ModuleDependency')
-const makeSerializable = require('webpack/lib/util/makeSerializable')
-const InitFragment = require('webpack/lib//InitFragment')
+const { ModuleDependency, InitFragment, makeSerializable } = require('../utils/webpack-compat')
 
 class CommonJsVariableDependency extends ModuleDependency {
   constructor (request, name = '') {
