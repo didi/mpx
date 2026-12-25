@@ -462,6 +462,7 @@ export interface RnConfig {
    * RN `text`（含容器内自动包裹的裸文本）、`input` 和 `textarea` 的字体兜底样式映射表，用于处理目标端缺少字体或跨端字体名不一致的情况。
    *
    * 按节点最终合并后的 `fontFamily` 精确匹配映射表的自有键，仅支持 RN `TextStyle` 的 `fontFamily`、`fontWeight`、`fontStyle` 和 `fontSize`。
+   * - 开发环境过滤其他属性并按属性名最多告警一次。生产环境跳过检查，其他属性可能被合并到节点样式中。
    * - 非空字符串 `fontFamily` 替换原字体名，空字符串 `''` 删除该属性。未提供或传入 `undefined` 等非字符串值时保留原值。
    * - 其余属性只补充缺失值，不覆盖本地声明、继承样式和组件默认值。数值型 `fontWeight` 自动转为字符串。
    * - Mpx 不向子节点透传兜底样式，兜底字号也不作为子节点百分比字号的计算基准。

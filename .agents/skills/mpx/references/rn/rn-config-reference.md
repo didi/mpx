@@ -123,7 +123,7 @@ if (__mpx_mode__ === 'ios' || __mpx_mode__ === 'android' || __mpx_mode__ === 'ha
 | `enableNativeKeyboardAvoiding` | `boolean` | 未设置，按 `true` 处理 | Android 默认配合原生键盘避让。宿主关闭原生避让时设为 `false`，启用 Mpx 内置补偿逻辑，仍受输入组件 `adjust-position` 控制。 |
 | `onPickerVibrate` | `Function` | 未设置 | `() => void`，为 `picker-view-column` 滚动选择提供宿主振动反馈。 |
 
-`fontFamilyFallback` 的每个字体条目仅支持以下属性，取值遵循 RN 的 `TextStyle`。命中时忽略其他属性，开发环境按属性名最多告警一次，生产环境静默忽略。
+`fontFamilyFallback` 的 TypeScript 类型仅允许以下四个属性，取值遵循 RN 的 `TextStyle`。开发环境命中字体时过滤其他属性，并按属性名最多告警一次。生产环境跳过过滤和告警，其他属性可能被合并到节点样式中。
 
 - `fontFamily` 用非空字符串替换原字体名，空字符串 `''` 删除该属性，未提供或传入非字符串时保留原值。嵌套 `<text>` 删除字体名后仍可能继承外层字体或使用系统默认字体。
 - `fontWeight` 可配置 `'normal'`、`'bold'` 或 `600` 等，数字自动转为字符串。要明确恢复常规字重，配置 `fontWeight: 'normal'`。`fontStyle` 支持 `'normal'` 和 `'italic'`。

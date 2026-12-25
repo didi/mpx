@@ -127,7 +127,7 @@ describe('fontFamilyFallback', () => {
     })
   })
 
-  test('filters only the matched entry and reads in-place changes without modifying the config', () => {
+  test('filters only the matched entry in development and reads in-place changes without modifying the config', () => {
     const fallback = {
       fontSize: 18,
       lineHeight: 24,
@@ -155,7 +155,7 @@ describe('fontFamilyFallback', () => {
     expect(getFontFamily).not.toHaveBeenCalled()
   })
 
-  test.each(['development', 'production'])('filters unsupported keys and warns at most once per key in %s', (env) => {
+  test.each(['development', 'production'])('only filters and warns about unsupported keys outside production (%s)', (env) => {
     const warnHandler = jest.fn()
     jest.replaceProperty(process.env, 'NODE_ENV', env)
     jest.replaceProperty((global as any).__mpx, 'config', { warnHandler })
@@ -167,7 +167,9 @@ describe('fontFamilyFallback', () => {
       ;['A', 'A', 'B'].forEach(fontFamily => {
         const style = { fontFamily }
         resolveFontFamilyFallback(style)
-        expect(style).toStrictEqual({ fontFamily, fontWeight: 'medium' })
+        expect(style).toStrictEqual(env === 'production'
+          ? { fontFamily, fontWeight: 'medium', position: 'fixed' }
+          : { fontFamily, fontWeight: 'medium' })
       })
     })
     expect(warnHandler.mock.calls.map(([msg]) => msg)).toEqual(env === 'production'
