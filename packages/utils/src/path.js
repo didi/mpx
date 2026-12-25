@@ -68,7 +68,7 @@ function parse (str) {
   return curStack.value
 }
 
-function outPutByPath (context, path, isSimple, transfer) {
+function outPutByPath (context, path, isSimple, transfer, errTip) {
   let result = context
   const len = path.length
   const meta = {
@@ -79,12 +79,13 @@ function outPutByPath (context, path, isSimple, transfer) {
     if (index === len - 1) meta.isEnd = true
     let key
     const item = path[index]
-    if (result) {
+    if (result != null) {
       if (isSimple) {
         key = item
       } else if (Array.isArray(item)) {
-        // 获取子数组的输出结果作为当前key
-        key = outPutByPath(context, item, isSimple, transfer)
+        // 计算下标时只读取数据，避免执行赋值回调
+        key = outPutByPath(context, item, isSimple)
+        if (key == null) return errTip
       } else if (/^__mpx_str_/.test(item)) {
         // 字符串一定会被[]包裹，一定在子数组中
         result = item.replace('__mpx_str_', '')
@@ -93,7 +94,9 @@ function outPutByPath (context, path, isSimple, transfer) {
         result = +item
       } else if (item === '+') {
         // 获取加号后面所有path最终的结果
-        result += outPutByPath(context, path.slice(index + 1), isSimple, transfer)
+        const right = outPutByPath(context, path.slice(index + 1), isSimple)
+        if (right == null) return
+        result += right
         break
       } else {
         key = item
@@ -109,7 +112,7 @@ function outPutByPath (context, path, isSimple, transfer) {
   return result
 }
 
-function doGetByPath (context, pathStrOrArr, transfer) {
+function doGetByPath (context, pathStrOrArr, transfer, errTip) {
   if (!pathStrOrArr) {
     return context
   }
@@ -123,7 +126,7 @@ function doGetByPath (context, pathStrOrArr, transfer) {
 
   if (!isSimple) pathStrOrArr = parse(pathStrOrArr)
 
-  return outPutByPath(context, pathStrOrArr, isSimple, transfer)
+  return outPutByPath(context, pathStrOrArr, isSimple, transfer, errTip)
 }
 
 function isExist (obj, attr) {
@@ -139,15 +142,11 @@ function isExist (obj, attr) {
 }
 
 function getByPath (data, pathStrOrArr, defaultVal, errTip) {
-  const result = doGetByPath(data, pathStrOrArr, (value, key) => {
-    let newValue
-    if (isExist(value, key)) {
-      newValue = value[key]
-    } else {
-      newValue = errTip
-    }
-    return newValue
-  })
+  const result = doGetByPath(data, pathStrOrArr, (value, key, meta) => {
+    if (isExist(value, key)) return value[key]
+    meta.stop = true
+    return errTip
+  }, errTip)
   // 小程序setData时不允许undefined数据
   return result === undefined ? defaultVal : result
 }
@@ -156,6 +155,7 @@ function setByPath (data, pathStrOrArr, value) {
   if (!mpxGlobal.__mpx) {
     console.warn('[Mpx utils warn]: Can not find "global.__mpx", "setByPath" may encounter some potential problems!')
   }
+  if (!data) return
   doGetByPath(data, pathStrOrArr, (current, key, meta) => {
     if (meta.isEnd) {
       if (mpxGlobal.__mpx) {
