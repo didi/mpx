@@ -116,12 +116,20 @@ if (__mpx_mode__ === 'ios' || __mpx_mode__ === 'android' || __mpx_mode__ === 'ha
 | --- | --- | --- | --- |
 | `defaultBoxSizing` | `string` | `'content-box'` | 节点未显式声明 `box-sizing` 时使用的默认盒模型，可设为 `'border-box'`。 |
 | `allowFontScaling` | `boolean` | 未设置，按 `false` 处理 | 文本类基础组件是否跟随系统字体缩放；组件显式传入的 `allowFontScaling` 优先。 |
-| `fontFamilyFallback` | `Record<string, Partial<TextStyle>>` | 未设置 | 为 `text`（含容器内自动包裹的裸文本）、`input` 和 `textarea` 补充 RN 文本样式，按最终合并后的 `fontFamily` 精确匹配映射表的自有键。配置中的非空字符串 `fontFamily` 替换原字体名，空字符串 `''` 删除该属性，未提供或传入 `undefined` 等非字符串值时保留原值。其余属性不覆盖本地声明、继承样式和组件内建默认样式（如 `input` 的 `padding`、`backgroundColor` 和 `textarea` 的 `width`、`height`）。数值型兜底 `fontWeight` 自动转为字符串。Mpx 不向子节点透传兜底样式，兜底字号参与当前节点的相对行高计算，不作为子节点百分比字号的计算基准。嵌套 `<text>` 仍可能受 RN 原生继承影响，删除字体名后可能继承外层字体或使用系统默认字体。按需为常规字体配置 `fontWeight: 'normal'`。 |
+| `fontFamilyFallback` | `Record<string, FontFamilyFallbackStyle>` | 未设置 | 为 `text`（含容器内自动包裹的裸文本）、`input` 和 `textarea` 配置字体兜底。按节点最终合并后的 `fontFamily` 精确匹配映射表的自有键。 |
 | `dimensionsBase` | `'window' \| 'screen'` | `'window'` | `rpx` / `vw` / `vh`、媒体查询与 `onResize` 的尺寸基准；首次读取后保持不变，应在首次尺寸计算前配置。 |
 | `customDimensions` | `Function` | 未设置 | `({ window, screen }) => ({ window, screen })`，同步返回完整尺寸对象，或不返回以沿用原始尺寸；window/screen 均含 `width/height/scale/fontScale: number`。框架按 `dimensionsBase` 选取处理后的尺寸进行样式换算。 |
 | `getBottomVirtualHeight` | `Function` | 未设置 | `() => number`，修正 Android 非横屏场景下底部虚拟区域高度；未配置时采用安全区域底部 inset，横屏时使用屏幕与窗口高度差。 |
 | `enableNativeKeyboardAvoiding` | `boolean` | 未设置，按 `true` 处理 | Android 默认配合原生键盘避让。宿主关闭原生避让时设为 `false`，启用 Mpx 内置补偿逻辑，仍受输入组件 `adjust-position` 控制。 |
 | `onPickerVibrate` | `Function` | 未设置 | `() => void`，为 `picker-view-column` 滚动选择提供宿主振动反馈。 |
+
+`fontFamilyFallback` 的每个字体条目仅支持以下属性，取值遵循 RN 的 `TextStyle`。命中时忽略其他属性，开发环境按属性名最多告警一次，生产环境静默忽略。
+
+- `fontFamily` 用非空字符串替换原字体名，空字符串 `''` 删除该属性，未提供或传入非字符串时保留原值。嵌套 `<text>` 删除字体名后仍可能继承外层字体或使用系统默认字体。
+- `fontWeight` 可配置 `'normal'`、`'bold'` 或 `600` 等，数字自动转为字符串。要明确恢复常规字重，配置 `fontWeight: 'normal'`。`fontStyle` 支持 `'normal'` 和 `'italic'`。
+- `fontSize` 使用数值，兜底配置不会换算单位或百分比。行高、字间距等排版样式在节点或祖先上设置。
+
+除 `fontFamily` 外，兜底值不覆盖本地声明、继承样式和组件默认值。Mpx 不向子节点透传兜底样式，兜底字号参与当前节点的相对行高计算，不作为子节点百分比字号的计算基准。
 
 当前状态栏由页面配置与内置导航组件控制，见 [JSON 配置参考](./rn-json-reference.md)。虽然类型中仍声明了 `statusBarTranslucent`，当前实现没有读取该运行时字段，不应依赖它切换透明状态栏。
 

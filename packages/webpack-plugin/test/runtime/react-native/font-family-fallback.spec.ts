@@ -88,9 +88,13 @@ describe('fontFamilyFallback', () => {
     setFallbackConfig()
   })
 
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
   test('applies fallback properties without overwriting explicit values and handles fontFamily replacement/removal', () => {
     setFallbackConfig({
-      'PingFangSC-Semibold': { fontWeight: 'bold', fontStyle: 'italic', includeFontPadding: true, letterSpacing: 2 },
+      'PingFangSC-Semibold': { fontWeight: 'bold', fontStyle: 'italic' },
       'DINAlternate-Bold': { fontFamily: 'din_alternate_bold', fontWeight: 600 },
       ClearEmpty: { fontFamily: '', fontWeight: '600' }
     })
@@ -121,6 +125,57 @@ describe('fontFamilyFallback', () => {
       resolveFontFamilyFallback(style)
       expect(style).toStrictEqual({ fontFamily: 'Original', fontWeight: 'bold' })
     })
+  })
+
+  test('filters only the matched entry and reads in-place changes without modifying the config', () => {
+    const fallback = {
+      fontSize: 18,
+      lineHeight: 24,
+      letterSpacing: -1,
+      fontStyle: 'italic',
+      includeFontPadding: false,
+      fontWeight: 600,
+      color: 'red',
+      width: 100,
+      transform: 'scale(2)',
+      textAlign: 'right'
+    }
+    setFallbackConfig({ A: fallback })
+    const render = () => (MpxText as any)({ style: { fontFamily: 'A' }, children: 'text' }, null).props.style
+    expect(render()).toStrictEqual({ fontFamily: 'A', fontSize: 18, fontStyle: 'italic', fontWeight: '600' })
+    expect(fallback).toMatchObject({ fontWeight: 600, width: 100 })
+
+    fallback.fontWeight = 400
+    expect(render()).toMatchObject({ fontWeight: '400' })
+  })
+
+  test('skips reading the node font family when no fallback map is configured', () => {
+    const getFontFamily = jest.fn(() => 'A')
+    resolveFontFamilyFallback(Object.defineProperty({}, 'fontFamily', { get: getFontFamily }))
+    expect(getFontFamily).not.toHaveBeenCalled()
+  })
+
+  test.each(['development', 'production'])('filters unsupported keys and warns at most once per key in %s', (env) => {
+    const warnHandler = jest.fn()
+    jest.replaceProperty(process.env, 'NODE_ENV', env)
+    jest.replaceProperty((global as any).__mpx, 'config', { warnHandler })
+    const fallback = { position: 'fixed', constructor: 'invalid', fontWeight: 'medium' }
+    setFallbackConfig({ A: fallback, B: fallback, Unused: { padding: 8 } })
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const { resolveFontFamilyFallback } = require('../../../lib/runtime/components/react/utils')
+      ;['A', 'A', 'B'].forEach(fontFamily => {
+        const style = { fontFamily }
+        resolveFontFamilyFallback(style)
+        expect(style).toStrictEqual({ fontFamily, fontWeight: 'medium' })
+      })
+    })
+    expect(warnHandler.mock.calls.map(([msg]) => msg)).toEqual(env === 'production'
+      ? []
+      : [
+          expect.stringContaining('[position] in rnConfig.fontFamilyFallback["A"]'),
+          expect.stringContaining('[constructor] in rnConfig.fontFamilyFallback["A"]')
+        ])
   })
 
   test('only matches exact own keys with valid fallback styles', () => {
@@ -267,9 +322,10 @@ describe('fontFamilyFallback', () => {
     })
   })
 
-  test('MpxInput resolves percentage line height against the fallback font size', () => {
-    setFallbackConfig({ Large: { fontSize: 24 } })
+  test('MpxInput keeps local and inherited spacing while resolving line height against the fallback font size', () => {
+    mockTextContext = { letterSpacing: 2, includeFontPadding: false }
+    setFallbackConfig({ Large: { fontSize: 24, lineHeight: 20, letterSpacing: 1, includeFontPadding: true } })
     const input = (MpxInput as any)({ style: { fontFamily: 'Large', lineHeight: '150%' } }, null)
-    expect(input.props.style).toMatchObject({ fontSize: 24, lineHeight: 36 })
+    expect(input.props.style).toMatchObject({ fontSize: 24, lineHeight: 36, letterSpacing: 2, includeFontPadding: false })
   })
 })

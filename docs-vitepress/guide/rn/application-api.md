@@ -551,16 +551,19 @@ mpx.config.rnConfig.getBottomVirtualHeight = () => {
 
 #### mpx.config.rnConfig.fontFamilyFallback
 
-```ts
-Record<string, Partial<TextStyle>>
-```
-
 可为 RN 的 `text`（含容器内自动包裹的裸文本）、`input` 和 `textarea` 配置全局字体兜底样式，解决部分字体（如 iOS 字体 PostScript 名）在 Android / HarmonyOS 等端不生效或跨端字体名不一致的问题。
 
-Mpx 按节点最终合并后的 `fontFamily` 精确匹配配置表的自有键。使用 `<text is-simple>` 或 `<view is-simple>` 时，行内样式请直接写不带引号的单个字体名，例如 `style="font-family: PingFangSC-Semibold"`。
+配置表以字体名为键，仅支持下表中的四个属性，取值遵循 RN 的 `TextStyle`。Mpx 按节点最终合并后的 `fontFamily` 精确匹配配置表的自有键。使用 `<text is-simple>` 或 `<view is-simple>` 时，行内样式请直接写不带引号的单个字体名，例如 `style="font-family: PingFangSC-Semibold"`。
 
-- 命中后，配置中的非空字符串 `fontFamily` 会替换原字体名，空字符串 `''` 会移除该属性。未声明该键或传入 `undefined` 等非字符串值时保留原字体名。
-- 对于其余 RN `TextStyle` 属性（如 `fontWeight`、`fontStyle`、`includeFontPadding`），本地声明和从祖先继承的同名样式优先。兜底也不会覆盖组件内建的默认样式，如 `input` 的 `padding`、`backgroundColor` 和 `textarea` 的 `width`、`height`。数值型兜底 `fontWeight` 会自动转为字符串。
+| 属性 | 兜底值 |
+| --- | --- |
+| `fontFamily` | 非空字符串替换原字体名，空字符串 `''` 移除该属性。省略或传入非字符串时保留原字体名。 |
+| `fontWeight` | 例如 `'normal'`、`'bold'` 或 `600`。数字会转为字符串。 |
+| `fontStyle` | `'normal'` 或 `'italic'`。 |
+| `fontSize` | 使用数值，如 `16`。兜底配置不会换算单位或百分比。 |
+
+- 除 `fontFamily` 外，兜底属性只补充缺失值，不覆盖本地声明、继承样式和组件默认值。
+- 命中字体时，Mpx 忽略表外属性，开发环境按属性名最多告警一次，生产环境静默忽略。行高、字间距等排版样式请在节点或祖先上设置。
 - 兜底样式仅用于当前节点渲染。兜底字号参与当前节点的相对行高计算，例如字号为 `24` 时，`150%` 的行高为 `36`。Mpx 不会将兜底样式透传给子节点，也不会将兜底字号作为子节点计算百分比字号的基准。
 
 > 嵌套 `<text>` 仍可能受 RN 原生文本继承影响。移除 `fontFamily` 后，文本可能使用系统默认字体或继承外层字体。如需强制使用系统字体，请显式指定目标端系统字体名。如需明确恢复常规字重，请为对应字体配置 `fontWeight: 'normal'`。
