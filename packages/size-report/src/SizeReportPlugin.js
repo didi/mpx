@@ -139,7 +139,7 @@ class SizeReportPlugin {
       const moduleEntryGraphMap = new Map() // Map<moduleId, {target: boolean, children: Set<moduleId>, parents: Set<moduleId>}> 存放模块引用关系
 
       function addModuleEntryGraph (moduleId, relation) {
-        if (typeof moduleId !== 'number') return
+        if (typeof moduleId !== 'number' && typeof moduleId !== 'string') return
         if (!moduleEntryGraphMap.has(moduleId)) {
           moduleEntryGraphMap.set(moduleId, {
             target: !!(relation && relation.target),
