@@ -63,7 +63,7 @@ function parseUrl (url) {
   const u1 = baseUrl.split('//') // 分割出协议
   const protocolReg = /^\w+:$/
   const protocol = protocolReg.test(u1[0]) ? u1[0] : ''
-  const u2 = u1[1] || u1[0] // 可能没有协议
+  const u2 = u1.slice(1).join('//') || u1[0] // 可能没有协议
   const i = u2.indexOf('/')
   const host = i > -1 ? u2.substring(0, i) : u2 // 分割出主机名和端口号
   const path = i > -1 ? u2.substring(i) : '' // 分割出路径
