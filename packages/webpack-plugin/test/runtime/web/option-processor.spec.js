@@ -6,7 +6,7 @@ jest.mock('@mpxjs/utils', () => Object.assign({}, jest.requireActual('@mpxjs/uti
 jest.mock('../../../../core/src/platform/patch/lifecycle/index', () => require('../../../../core/src/platform/patch/lifecycle/index.web'))
 jest.mock('../../../../core/src/index', () => ({ prototype: {} }))
 jest.mock('../../../../core/src/platform/export/inject', () => ({ initAppProvides: jest.fn() }))
-jest.mock('../../../../core/src/core/transferOptions', () => (options) => ({ rawOptions: options, currentInject: { moduleId: 'app' } }))
+jest.mock('../../../../core/src/core/transferOptions', () => (options) => ({ rawOptions: options, currentInject: { id: 'app' } }))
 
 const Vue = require('vue')
 const VueRouter = require('vue-router')
@@ -28,7 +28,7 @@ describe('Web missing entry integration', () => {
     global.__mpx_mode__ = 'web'
     global.__mpx = { config: { webConfig: {} } }
     global.__mpxAppCbs = { show: [], hide: [], error: [], rejection: [], pageNotFound: [] }
-    global.__mpxOptionsMap = {}
+    global._om = {}
     window.sessionStorage.clear()
     window.history.replaceState(null, '', '/')
     document.body.innerHTML = '<div id="app"></div>'
@@ -46,7 +46,7 @@ describe('Web missing entry integration', () => {
 
   function start (options = {}, config = {}) {
     createApp(options)
-    const App = Object.assign({}, global.__mpxOptionsMap.app, { render: h => h('router-view') })
+    const App = Object.assign({}, global._om.app, { render: h => h('router-view') })
     const result = processAppOption(Object.assign({
       firstPage: 'pages/home',
       pagesMap: { 'pages/home': page, 'pages/detail': page },

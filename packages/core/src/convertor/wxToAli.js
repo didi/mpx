@@ -9,7 +9,7 @@ const isDev = process.env.NODE_ENV !== 'production'
 const unsupported = ['moved', 'definitionFilter']
 
 function convertErrorDesc (key) {
-  error(`Options.${key} is not supported in runtime conversion from wx to ali.`, global.currentResource || global.currentModuleId)
+  error(`Options.${key} is not supported in runtime conversion from wx to ali.`, global.currentResource || global._id)
 }
 
 function notSupportTip (options) {

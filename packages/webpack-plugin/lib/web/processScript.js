@@ -110,7 +110,7 @@ module.exports = function (script, {
       content += `
   // @ts-ignore
   export default processComponentOption({
-    option: global.__mpxOptionsMap[${JSON.stringify(moduleId)}],
+    option: global._om[${JSON.stringify(moduleId)}],
     ctorType: ${JSON.stringify(ctorType)},
     moduleId: ${JSON.stringify(moduleId)},
     hasScoped: ${JSON.stringify(!!hasScoped)},

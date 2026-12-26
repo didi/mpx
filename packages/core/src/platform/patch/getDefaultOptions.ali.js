@@ -48,36 +48,36 @@ function transformApiForProxy (context, currentInject) {
     Object.defineProperties(context, {
       __injectedRender: {
         get () {
-          return currentInject.render || noop
+          return currentInject.r || noop
         },
         configurable: false
       }
     })
-    if (currentInject.getRefsData) {
+    if (currentInject.rd) {
       Object.defineProperties(context, {
         __getRefsData: {
           get () {
-            return currentInject.getRefsData
+            return currentInject.rd
           },
           configurable: false
         }
       })
     }
-    if (currentInject.moduleId) {
+    if (currentInject.id) {
       Object.defineProperties(context, {
         __moduleId: {
           get () {
-            return currentInject.moduleId
+            return currentInject.id
           },
           configurable: false
         }
       })
     }
-    if (currentInject.dynamic) {
+    if (currentInject.d) {
       Object.defineProperties(context, {
         __dynamic: {
           get () {
-            return currentInject.dynamic
+            return currentInject.d
           },
           configurable: false
         }

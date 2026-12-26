@@ -12,7 +12,7 @@ export default {
     if (options.behaviors) {
       options.behaviors.forEach((behavior, idx) => {
         if (BEHAVIORS_MAP.includes(behavior)) {
-          error(`Built-in behavior "${behavior}" is not supported in ks environment!`, global.currentResource || global.currentModuleId)
+          error(`Built-in behavior "${behavior}" is not supported in ks environment!`, global.currentResource || global._id)
           options.behaviors.splice(idx, 1)
         }
       })
