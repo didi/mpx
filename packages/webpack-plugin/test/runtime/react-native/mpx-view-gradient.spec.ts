@@ -102,3 +102,131 @@ describe('mpx-view linear-gradient parser', () => {
     act(() => renderer!.unmount())
   })
 })
+
+describe.each(['android', 'harmony'])('%s gradient layout', (platform) => {
+  beforeEach(() => { global.__mpx_mode__ = platform })
+  afterEach(() => { global.__mpx_mode__ = 'ios' })
+  const render = (style: Record<string, any> = {}) => React.createElement(MpxView, {
+    'enable-background': true,
+    style: Object.assign({ width: 200, height: 100, backgroundImage: 'linear-gradient(90deg, red, blue)' }, style)
+  })
+  const fillStyle = { position: 'absolute', width: '100%', height: '100%', left: 0, top: 0 }
+
+  test.each([
+    [undefined], [['auto']], [['cover']], [['contain']], [['100%', '100%']]
+  ])('renders full-size gradient immediately for %j', (backgroundSize) => {
+    let renderer: ReactTestRenderer
+    act(() => { renderer = create(render(backgroundSize ? { backgroundSize } : {})) })
+    expect(renderer!.root.findByType('LinearGradient').props.style).toEqual(fillStyle)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    act(() => renderer!.update(render({ backgroundSize, backgroundImage: 'linear-gradient(90deg, green, blue)' })))
+    expect(renderer!.root.findByType('LinearGradient').props.style).toEqual(fillStyle)
+    act(() => renderer!.unmount())
+  })
+
+  test.each([
+    ['left', 20, 'top', 0], ['right', 20, 'bottom', 10], ['left', -20, 'top', 0]
+  ])('keeps full dimensions for offset %s %s %s %s', (x, dx, y, dy) => {
+    let renderer: ReactTestRenderer
+    act(() => { renderer = create(render({ backgroundPosition: [x, dx, y, dy] })) })
+    expect(renderer!.root.findByType('LinearGradient').props.style).toEqual({ position: 'absolute', width: '100%', height: '100%', [x]: dx, [y]: dy })
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    expect(renderer!.root.findByType('LinearGradient').props.style).toEqual({ position: 'absolute', width: '100%', height: '100%', [x]: dx, [y]: dy })
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(0, 100)))
+    expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject({ width: '100%', height: '100%' })
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject({ width: '100%', height: '100%' })
+    act(() => renderer!.unmount())
+  })
+
+  test('keeps layout for diagonal angles but renders partial percentages immediately', () => {
+    let renderer: ReactTestRenderer
+    act(() => { renderer = create(renderGradient(['100%', '100%'])) })
+    expect(renderer!.root.findAllByType('LinearGradient')).toHaveLength(0)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    expect(renderer!.root.findByType('LinearGradient').props.angle).toBeCloseTo(26.565)
+    act(() => renderer!.unmount())
+    act(() => { renderer = create(render({ backgroundSize: ['50%', '75%'] })) })
+    expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject({ width: '50%', height: '75%' })
+    act(() => renderer!.unmount())
+  })
+
+  test('reuses the cached layout when switching from a vertical gradient to a diagonal', () => {
+    let renderer: ReactTestRenderer
+    act(() => { renderer = create(render({ backgroundImage: 'linear-gradient(to top, red, blue)' })) })
+    expect(renderer!.root.findByType('LinearGradient').props.angle).toBe(0)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    act(() => renderer!.update(renderGradient(['50%', 100])))
+    expect(renderer!.root.findByType('LinearGradient').props.angle).toBeCloseTo(45)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(400, 100)))
+    expect(renderer!.root.findByType('LinearGradient').props.angle).toBeCloseTo(26.565)
+    act(() => renderer!.unmount())
+  })
+
+  test.each([
+    [['100%', '100%'], ['center', 'center'], { left: 0, top: 0 }],
+    [['100%', '50%'], ['center', 8], { left: 0, top: 8 }],
+    [[80, '100%'], [5, 'center'], { left: 5, top: 0 }]
+  ])('renders %j at %j without a layout update when percentage offsets are on full axes', (backgroundSize, backgroundPosition, offset) => {
+    let commits = 0
+    let renderer: ReactTestRenderer
+    act(() => {
+      renderer = create(React.createElement(React.Profiler, { id: 'view', onRender: () => { commits++ } },
+        render({ backgroundSize, backgroundPosition })))
+    })
+    expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject(offset)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    expect(commits).toBe(1)
+    act(() => renderer!.unmount())
+  })
+
+  test('waits for layout to center a half-width gradient', () => {
+    let renderer: ReactTestRenderer
+    act(() => { renderer = create(render({ backgroundPosition: ['center', 'center'], backgroundSize: ['50%', '100%'] })) })
+    expect(renderer!.root.findAllByType('LinearGradient')).toHaveLength(0)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject({ left: 50, top: 0 })
+    act(() => renderer!.unmount())
+  })
+
+  test('switches between fill and layout-dependent styles using the cached layout', () => {
+    let renderer: ReactTestRenderer
+    act(() => { renderer = create(render()) })
+    expect(renderer!.root.findByType('LinearGradient').props.style).toEqual(fillStyle)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    act(() => renderer!.update(render({ backgroundSize: ['50%', '100%'], backgroundPosition: ['center', 'center'] })))
+    expect(renderer!.root.findByType('LinearGradient').props.style).toEqual({ position: 'absolute', width: '50%', height: '100%', left: 50, top: 0 })
+    act(() => renderer!.update(render()))
+    expect(renderer!.root.findByType('LinearGradient').props.style).toEqual(fillStyle)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(0, 100)))
+    act(() => renderer!.update(render({ backgroundImage: 'linear-gradient(90deg, green, blue)' })))
+    expect(renderer!.root.findByType('LinearGradient').props.style).toEqual(fillStyle)
+    act(() => renderer!.root.findAllByType('View')[1].props.onLayout(layoutEvent(200, 100)))
+    act(() => renderer!.update(render({ backgroundPosition: ['center', 'center'] })))
+    expect(renderer!.root.findByType('LinearGradient').props.style).toEqual({ position: 'absolute', width: '100%', height: '100%', left: 0, top: 0 })
+    act(() => renderer!.unmount())
+  })
+})
+
+describe('iOS gradient visibility restoration', () => {
+  test.each(['width', 'height'])('keeps the gradient mounted when %s changes between zero and subpixel sizes', (axis) => {
+    let renderer: ReactTestRenderer
+    act(() => {
+      renderer = create(React.createElement(MpxView, {
+        'enable-background': true,
+        style: { width: 100, height: 100, backgroundImage: 'linear-gradient(179deg, #fff 0%, #000 76%)', backgroundSize: ['100%', '100%'] }
+      }))
+    })
+    expect(renderer!.root.findAllByType('LinearGradient')).toHaveLength(0)
+    ;[0, 98, 0, 1 / 3, 0, 98].forEach(size => {
+      const event = axis === 'width' ? layoutEvent(size, 98) : layoutEvent(98, size)
+      act(() => renderer!.root.findAllByType('View')[1].props.onLayout(event))
+      if (size) {
+        expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject({ width: '100%', height: '100%' })
+      } else {
+        expect(renderer!.root.findByType('LinearGradient').props.style).toMatchObject({ width: 0, height: 0 })
+      }
+    })
+    act(() => renderer!.unmount())
+  })
+})
