@@ -6,13 +6,16 @@ import { cancelAnimation, withDelay, withTiming } from 'react-native-reanimated'
 import { error, warn } from '@mpxjs/utils'
 import useTransitionHooks from '../../../lib/runtime/components/react/animationHooks/useTransitionHooks'
 import useAnimationAPIHooks from '../../../lib/runtime/components/react/animationHooks/useAnimationAPIHooks'
+import { easingKey } from '../../../lib/runtime/components/react/animationHooks/utils'
 
 let mockReadStyle: () => Record<string, any>
 
 jest.mock('react-native-reanimated', () => {
   const identity = (value: any) => value
+  // 为不同缓动曲线保留独立的函数引用，便于断言时序切换。
+  const makeEasing = () => jest.fn()
   return {
-    Easing: { linear: identity, ease: identity, quad: identity, in: identity, out: identity, inOut: identity, poly: () => identity },
+    Easing: { linear: identity, ease: identity, quad: identity, in: makeEasing, out: makeEasing, inOut: makeEasing, poly: makeEasing },
     makeMutable: (value: any) => ({ value }),
     useSharedValue: (value: any) => jest.requireActual('react').useRef({ value }).current,
     // 保留真实 React 生命周期，按需读取 worklet 的最新输出。
@@ -62,6 +65,49 @@ afterEach(() => {
 })
 
 describe('transition 声明解析', () => {
+  test('首次仅声明过渡属性，首次过渡和上次结束后分别使用最新时序', () => {
+    const transitionend = jest.fn()
+    const transitionProperty = 'opacity'
+    renderStyle({ transitionProperty, opacity: 0 }, transitionend)
+    renderStyle({
+      transitionProperty,
+      opacity: 1,
+      transitionDuration: '300ms',
+      transitionDelay: '100ms',
+      transitionTimingFunction: 'linear'
+    }, transitionend)
+    expect(withTiming).toHaveBeenCalledWith(1, { duration: 300, easing: easingKey.linear }, expect.any(Function))
+    expect(withDelay).toHaveBeenCalledWith(100, 1)
+    const complete = (withTiming as jest.Mock).mock.calls[0][2]
+    complete(true, 1)
+    expect(transitionend).toHaveBeenCalledWith(true, 1, 300)
+
+    renderStyle({
+      transitionProperty,
+      opacity: 0,
+      transitionDuration: '500ms',
+      transitionDelay: '50ms',
+      transitionTimingFunction: 'ease-in'
+    }, transitionend)
+    expect(withTiming).toHaveBeenCalledTimes(2)
+    expect(withTiming).toHaveBeenLastCalledWith(0, { duration: 500, easing: easingKey['ease-in'] }, expect.any(Function))
+    expect(withDelay).toHaveBeenLastCalledWith(50, 0)
+  })
+
+  test('仅修改时序不创建动画，下一次目标变化时应用新配置', () => {
+    const transitionend = jest.fn()
+    const transition = 'opacity 300ms ease-out 100ms'
+    renderStyle({ transition: 'opacity 0s', opacity: 1 }, transitionend)
+    renderStyle({ transition, opacity: 1 }, transitionend)
+    expect(withTiming).not.toHaveBeenCalled()
+    expect(withDelay).not.toHaveBeenCalled()
+    expect(transitionend).not.toHaveBeenCalled()
+
+    renderStyle({ transition, opacity: 0 }, transitionend)
+    expect(withTiming).toHaveBeenCalledWith(0, { duration: 300, easing: easingKey['ease-out'] }, expect.any(Function))
+    expect(withDelay).toHaveBeenCalledWith(100, 0)
+  })
+
   test.each([
     { prop: 'transitionDuration', value: '500ms', empty: undefined },
     { prop: 'transitionDelay', value: '200ms', empty: null },
@@ -70,7 +116,7 @@ describe('transition 声明解析', () => {
     const transition = 'opacity 300ms linear 100ms'
     renderStyle({ transition, [prop]: value, opacity: 0 })
     renderStyle({ transition, [prop]: empty, opacity: 1 })
-    expect(withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 300 }))
+    expect(withTiming).toHaveBeenCalledWith(1, { duration: 300, easing: easingKey.linear })
     expect(withDelay).toHaveBeenCalledWith(100, 1)
     expect(error).not.toHaveBeenCalled()
   })
@@ -100,6 +146,28 @@ describe('transition 声明解析', () => {
 })
 
 describe('transition 缺省约束', () => {
+  test('零时长的长属性沿用简写，显式值和轴向简写优先', () => {
+    const transition = 'margin-top 0s, padding-left 0s, border-top-width 0s, border-top-left-radius 0s, border-left-color 0s'
+    const style = { transition, margin: 20, padding: 16, borderWidth: 2, borderRadius: 8, borderColor: 'red' }
+    const expected = { marginTop: 20, paddingLeft: 16, borderTopWidth: 2, borderTopLeftRadius: 8, borderLeftColor: 'red' }
+    expect(renderStyle(style)).toEqual(expected)
+    const override = Object.assign({}, style, { marginVertical: 12, paddingHorizontal: 6, borderTopWidth: 0 })
+    expect(renderStyle(override)).toMatchObject({ marginTop: 12, paddingLeft: 6, borderTopWidth: 0 })
+    expect(renderStyle(style)).toEqual(expected)
+    expect(withTiming).not.toHaveBeenCalled()
+  })
+
+  test('边框色从缺省设置或撤销时直接更新，仅在两端均有颜色时插值', () => {
+    const transition = 'border-color 300ms'
+    renderStyle({ transition })
+    expect(renderStyle({ transition, borderColor: 'red' }).borderColor).toBe('red')
+    expect(withTiming).not.toHaveBeenCalled()
+    renderStyle({ transition, borderColor: 'blue' })
+    expect(withTiming).toHaveBeenCalledWith('blue', expect.objectContaining({ duration: 300 }))
+    expect(renderStyle({ transition })).toHaveProperty('borderColor', undefined)
+    expect(withTiming).toHaveBeenCalledTimes(1)
+  })
+
   test.each(constraintKeys)('%s 保留追踪且不会在首帧补零', (key) => {
     const result = renderStyle({ transitionProperty: key, transitionDuration: '0s' })
     expect(result).toHaveProperty(key, undefined)
@@ -158,7 +226,7 @@ describe('transition 缺省约束', () => {
     expect(withTiming).toHaveBeenCalledWith(0.5, expect.objectContaining({ duration: 300 }))
   })
 
-  test('动画 API 未声明的定位属性仍从零执行动画', () => {
+  test.each(['left', 'right', 'top', 'bottom'])('动画 API 未声明 %s 时仍从零执行动画', (key) => {
     function Animation () {
       useAnimationAPIHooks({
         style: {},
@@ -166,16 +234,20 @@ describe('transition 缺省约束', () => {
           id: 1,
           actions: [{
             animatedOption: { duration: 300 },
-            rules: new Map([['left', 120]]),
+            rules: new Map([[key, 120]]),
             transform: new Map()
           }]
         }
       })
       return null
     }
+    (withTiming as jest.Mock).mockImplementationOnce((value: number) => {
+      expect(mockReadStyle()[key]).toBe(0)
+      return value
+    })
     act(() => { renderer = create(createElement(Animation)) })
     expect(withTiming).toHaveBeenCalledWith(120, expect.objectContaining({ duration: 300 }), expect.any(Function))
-    expect(mockReadStyle().left).toBe(120)
+    expect(mockReadStyle()[key]).toBe(120)
     expect(error).not.toHaveBeenCalled()
   })
 })
@@ -279,6 +351,19 @@ describe('transition 完成事件', () => {
 
 describe('transition transform 属性追踪', () => {
   const matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 20, 0, 1]
+
+  test('首个轴不变时，完成回调绑定到实际变化的轴', () => {
+    const transitionend = jest.fn()
+    const transition = 'transform 300ms'
+    renderStyle({ transition, transform: [{ translateX: 0 }, { rotateZ: '0deg' }] }, transitionend)
+    renderStyle({ transition, transform: [{ translateX: 0 }, { rotateZ: '90deg' }] }, transitionend)
+    expect(withTiming).toHaveBeenCalledTimes(1)
+    expect(withTiming).toHaveBeenCalledWith('90deg', expect.objectContaining({ duration: 300 }), expect.any(Function))
+    expect(transitionend).not.toHaveBeenCalled()
+    const complete = (withTiming as jest.Mock).mock.calls[0][2]
+    complete(true, '90deg')
+    expect(transitionend).toHaveBeenCalledWith(true, '90deg', 300)
+  })
 
   test.each([0, 300])('时长 %sms 时不覆盖仅包含 perspective/matrix 的原始样式', (duration) => {
     const transitionend = jest.fn()
