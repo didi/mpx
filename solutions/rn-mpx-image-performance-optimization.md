@@ -130,7 +130,7 @@ const baseImageStyle = isCropMode
 
 注意点：
 
-1. `useNodesRef` 把 `defaultStyle` 透出到业务侧 `getNodeInstance().instance`。当前 [useNodesRef.ts](packages/webpack-plugin/lib/runtime/components/react/useNodesRef.ts) 只读不改，PR 描述中点名提示业务侧不可突变 instance。
+1. `useNodesRef` 把 `defaultStyle` 透出到业务侧 `getNodeInstance().instance`。当前 [useNodesRef](../packages/webpack-plugin/lib/runtime/components/react/utils.tsx#L1435) 只读不改，PR 描述中点名提示业务侧不可突变 instance。
 2. `OVERFLOW_HIDDEN_STYLE` 会被 `extendObject` 浅复制写入 styleObj，外层不会突变到常量本身；安全。
 3. `BASE_IMAGE_FILL_STYLE` 仅在非 crop 路径下被作为子组件 style 直接传入。RN `<Image>` 不会突变 `style`，安全。crop 路径下仍走临时对象 + `extendObject(modeStyle)`，因为该路径下 `imageWidth/imageHeight/modeStyle` 都是动态值。
 

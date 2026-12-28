@@ -140,38 +140,22 @@ describe('text percent pass-through', () => {
   })
 
   test('useTextPassThrough resolves text percent after reading inherited text', () => {
-    mockTextContext = {
-      textStyle: { fontSize: 20, color: 'red' },
-      pendingTextProps: { numberOfLines: 1 }
-    }
-
+    mockTextContext = { fontSize: 20, color: 'red' }
     expect(useTextPassThrough({
       fontSize: '50%' as any,
       lineHeight: '150%' as any
-    }, { ellipsizeMode: 'tail' })).toEqual({
-      textStyle: {
-        fontSize: 10,
-        color: 'red',
-        lineHeight: '150%'
-      },
-      pendingTextProps: {
-        numberOfLines: 1,
-        ellipsizeMode: 'tail'
-      }
-    })
+    })).toEqual({ fontSize: 10, color: 'red', lineHeight: '150%' })
   })
 
   test('mpx-text resolves pure text finalStyle with inherited fontSize', () => {
-    mockTextContext = {
-      textStyle: { fontSize: 20, color: 'red' },
-      pendingTextProps: { numberOfLines: 1 }
-    }
+    mockTextContext = { fontSize: 20, color: 'red' }
 
     const result = (MpxText as any)({
       style: {
         fontSize: '50%',
         lineHeight: '150%'
       },
+      numberOfLines: 1,
       children: 'hello'
     }, null)
 
@@ -184,9 +168,7 @@ describe('text percent pass-through', () => {
   })
 
   test('mpx-text resolves child pass-through from resolved normalStyle', () => {
-    mockTextContext = {
-      textStyle: { fontSize: 10, color: 'red' }
-    }
+    mockTextContext = { fontSize: 10, color: 'red' }
     const child = createElement('View', null)
 
     const result = (MpxText as any)({
@@ -204,7 +186,7 @@ describe('text percent pass-through', () => {
       color: 'blue',
       lineHeight: 30
     })
-    expect(provider.props.value.textStyle).toEqual({
+    expect(provider.props.value).toEqual({
       fontSize: 20,
       color: 'blue',
       lineHeight: '150%'
@@ -212,9 +194,7 @@ describe('text percent pass-through', () => {
   })
 
   test('two text nodes resolve inherited relative lineHeight with their own fontSize', () => {
-    mockTextContext = {
-      textStyle: { fontSize: 16, lineHeight: '150%' }
-    }
+    mockTextContext = { fontSize: 16, lineHeight: '150%' }
 
     const first = (MpxText as any)({
       style: { fontSize: 20 },
@@ -242,7 +222,7 @@ describe('text percent pass-through', () => {
     const provider = parent.children[0]
 
     expect(parent.props.style.lineHeight).toBe(30)
-    expect(provider.props.value.textStyle).toEqual({
+    expect(provider.props.value).toEqual({
       fontSize: 20,
       lineHeight: '150%'
     })
@@ -257,12 +237,11 @@ describe('text percent pass-through', () => {
   })
 
   test('font shorthand unit-less lineHeight resolves at final text node', () => {
-    mockTextContext = {
-      textStyle: runTransform({ font: '20px / 1.5 Arial' })
-    }
+    mockTextContext = runTransform({ font: '20px / 1.5 Arial' })
 
     const result = (MpxText as any)({
       style: { fontSize: 30 },
+      numberOfLines: 1,
       children: 'hello'
     }, null)
 
@@ -274,12 +253,11 @@ describe('text percent pass-through', () => {
   })
 
   test('absolute inherited lineHeight stays absolute with mixed fontSize', () => {
-    mockTextContext = {
-      textStyle: { fontSize: 20, lineHeight: 24 }
-    }
+    mockTextContext = { fontSize: 20, lineHeight: 24 }
 
     const result = (MpxText as any)({
       style: { fontSize: 30 },
+      numberOfLines: 1,
       children: 'hello'
     }, null)
 
@@ -287,10 +265,7 @@ describe('text percent pass-through', () => {
   })
 
   test('mpx-simple-text resolves inherited relative lineHeight with local fontSize', () => {
-    mockTextContext = {
-      textStyle: { fontSize: 20, color: 'red', lineHeight: '150%' },
-      pendingTextProps: { numberOfLines: 1 }
-    }
+    mockTextContext = { fontSize: 20, color: 'red', lineHeight: '150%' }
     const child = createElement('View', null)
 
     const result = (MpxSimpleText as any)({
@@ -307,7 +282,7 @@ describe('text percent pass-through', () => {
       color: 'blue',
       lineHeight: 45
     })
-    expect(provider.props.value.textStyle).toEqual({
+    expect(provider.props.value).toEqual({
       fontSize: 30,
       color: 'blue',
       lineHeight: '150%'
@@ -315,12 +290,10 @@ describe('text percent pass-through', () => {
   })
 
   test('mpx-inline-text resolves inherited relative lineHeight', () => {
-    mockTextContext = {
-      textStyle: { fontSize: 20, color: 'red', lineHeight: '150%' },
-      pendingTextProps: { numberOfLines: 1 }
-    }
+    mockTextContext = { fontSize: 20, color: 'red', lineHeight: '150%' }
 
     const result = (MpxInlineText as any)({
+      numberOfLines: 1,
       children: 'inline'
     })
 

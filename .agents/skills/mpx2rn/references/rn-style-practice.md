@@ -431,7 +431,7 @@ Mpx2RN 的基础组件出于性能考虑，会在首次渲染时检测 CSS 变�
 | --- | --- | --- | --- |
 | Hover | `view`、`cover-view`、`navigator`、`button`；声明了 `is-simple` 的组件不支持 | 存在 `hover-class` | 没有预声明属性，需保证整个生命周期内 `hover-class` 的存在状态稳定，条件分支复用场景使用独立 `key` 重新创建节点 |
 | CSS 变量 | 所有基础组件；声明了 `is-simple` 的组件不支持 | 样式中声明 `--*` 变量或使用 `var(...)` | CSS 变量声明或使用可能发生动态变更时，添加 `enable-var="{{true}}"` |
-| 文本样式与文本属性透传 | 除 `text` 外的所有基础组件，`text` 默认支持无需预声明；声明了 `is-simple` 的组件不支持 | 使用 `color`、`letter-spacing`、`line-height`、`include-font-padding`、`writing-direction`、`font-*`、`text-*` 样式，或 `ellipsizeMode`、`numberOfLines` 属性 | 上述文本样式或属性可能发生动态变更时，添加 `enable-text-pass-through="{{true}}"` |
+| 文本样式透传 | 支持透传的容器组件，`text` 无需预声明 | 使用 `color`、`letter-spacing`、`line-height`、`include-font-padding`、`writing-direction`、`font-*`、`text-*` 样式 | 首帧没有文本样式且后续会动态添加时，在首帧声明 `enable-text-pass-through="{{true}}"` |
 | 背景图像 | `view`、`cover-view`、`navigator`；声明了 `is-simple` 的组件不支持 | 使用 `background-image`、`background-size`、`background-repeat`、`background-position` 或包含这些属性的 `background` 简写；仅使用 `background-color` 不计入 | 上述背景样式可能发生动态变更时，添加 `enable-background="{{true}}"` |
 | 动画 | `view`、`cover-view`、`navigator`；声明了 `is-simple` 的组件不支持 | 使用模板 `animation` 属性或 `transition` 样式；CSS `animation` 当前不支持 | 对应写法可能发生动态变更时，API 动画添加 `enable-animation="api"`，transition 添加 `enable-animation="transition"`；同一节点不要切换类型 |
 
@@ -1173,6 +1173,8 @@ Grid 布局在 RN 平台不支持。
 
 ## 文本溢出处理
 
+优先在目标 `text` 上声明 `numberOfLines` 和 `ellipsizeMode`。写在 `view` 上时，只截断直接包裹的裸文本。仅动态修改截断属性无需开启 `enable-text-pass-through`。保留原平台的 CSS，通过条件编译添加 RN 专属属性。
+
 ### 溢出打点（text-overflow: ellipsis）
 
 **原平台：**
@@ -1198,7 +1200,7 @@ Grid 布局在 RN 平台不支持。
 <template>
   <!-- RN 平台内使用模板属性条件编译添加 numberOfLines 属性进行等效实现-->
   <text class="text" numberOfLines@ios|android|harmony="{{1}}"> {{text}} </text>
-  <!-- numberOfLines 也可用于 view -->
+  <!-- view 直接包裹插值时，行数限制作用于这段文字 -->
   <view class="text" numberOfLines@ios|android|harmony="{{1}}"> {{text}} </view>
 </template>
 
@@ -1220,7 +1222,9 @@ Grid 布局在 RN 平台不支持。
 ```html
 <template>
   <text class="text">{{text}}</text>
-  <view class="text">{{text}}</view>
+  <view>
+    <text class="text">{{text}}</text>
+  </view>
 </template>
 
 <style>
@@ -1238,8 +1242,10 @@ Grid 布局在 RN 平台不支持。
 <template>
   <!-- RN 平台内使用 numberOfLines + ellipsizeMode="clip" 实现等效裁剪效果 -->
   <text class="text" numberOfLines@ios|android|harmony="{{1}}" ellipsizeMode@ios|android|harmony="clip">{{text}}</text>
-  <!-- numberOfLines + ellipsizeMode 也可用于 view -->
-  <view class="text" numberOfLines@ios|android|harmony="{{1}}" ellipsizeMode@ios|android|harmony="clip">{{text}}</view>
+  <!-- view 中有显式 text 时，截断属性写在 text 上 -->
+  <view>
+    <text class="text" numberOfLines@ios|android|harmony="{{1}}" ellipsizeMode@ios|android|harmony="clip">{{text}}</text>
+  </view>
 </template>
 
 <style>

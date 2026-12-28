@@ -683,7 +683,7 @@ Mpx 输出 RN 内置支持了大部分常用的基础组件，详情见下方文
 | style | string |  | 组件内联样式 |
 | enable-offset | boolean | `false` | 设置是否要获取组件的布局信息，若设置了该属性，会在 e.target 中返回组件的 offsetLeft、offsetWidth 信息 |
 | enable-var | boolean | `true` | 默认支持使用 css variable，若想关闭该功能可设置为 false |
-| enable-text-pass-through | boolean | `false` | RN 环境特有属性，开启文本样式和文本属性透传上下文，请在动态添加文本样式或文本属性时开启 |
+| enable-text-pass-through | boolean | `false` | 容器首帧没有文本样式且后续需要动态添加时开启。仅修改[截断属性](./rn-style-practice.md#文本溢出处理)无需开启 |
 | parent-width | number |  | 父组件宽度，主要用于百分比计算的场景，如 width: calc(100% - 20px)，需要在外部传递父组件的宽度 |
 | parent-height | number |  | 父组件高度，主要用于百分比计算的场景，如 height: calc(100% - 20px),需要在外部传递父组件的高度 |
 
@@ -1087,12 +1087,14 @@ movable-view 的可移动区域。
 | focus | 输入框聚焦时触发，`event.detail = { value }`，不支持 `height` |
 | blur | 输入框失去焦点时触发，`event.detail = { value }`，不支持 `encryptedValue`、`encryptError` |
 | confirm | 点击完成按钮时触发，`event.detail = { value }` |
-| linechange | 输入框行数变化时调用，`event.detail = { height: 0, lineCount: 0 }`，不支持 `heightRpx` |
+| linechange | 首次渲染时需同时开启 `auto-height` 并绑定 `bindlinechange`。首次测量及估算行数变化时触发，`event.detail` 包含 `height`、`lineHeight` 和 `lineCount`，不支持 `heightRpx`。 |
 | selectionchange | 选区改变事件, `event.detail = {selectionStart, selectionEnd}` |
 
 #### 注意事项
 
 - textarea 组件不支持 `confirm-hold` 属性。
+- 首帧已启用 `linechange` 时，后续可关闭自动增高或移除监听，再恢复两项设置即可继续监听。首帧未启用时，同一实例无法中途首次开启。
+- 行数估算仅支持 RN 新架构（Fabric），依赖原生输入框上报的内容高度。未指定行高时按字号的 1.2 倍估算，依赖行数时建议显式设置 `line-height`。程序修改 `value` 后，若原生端未上报新尺寸，可能漏报事件。
 
 ### progress
 
@@ -1493,7 +1495,6 @@ level 有效值：
 | refresher-enabled | boolean | `false` | 开启自定义下拉刷新 |
 | refresher-triggered | boolean | `false` | 设置当前下拉刷新状态，true 表示已触发 |
 | show-scrollbar | boolean | `true` | 滚动条显隐控制 |
-| enable-item-exposure | boolean | `false` | 开启列表项曝光通知 |
 | item-exposure-threshold | number | `0` | 列表项露出比例达到多少后触发曝光通知，取值 0-100 |
 | simultaneous-handlers | array\<object> | `[]` | RN 环境特有属性，允许多个手势同时识别和处理 |
 | wait-for | array\<object> | `[]` | RN 环境特有属性，允许延迟激活处理某些手势 |
@@ -1516,7 +1517,7 @@ level 有效值：
 #### 注意事项
 
 - 当使用列表项、列表头、自定义分组头或者自定义分组尾，必须配置对应 `item-height`、`section-header-height`、`section-footer-height`、`list-header-height` 高度参数，否则会出现滚动异常。
-- `enable-item-exposure` 与 `item-exposure-threshold` 不支持运行时动态修改，请在组件初始化时确定。
+- 首帧绑定 `binditemexposure` 即可开启曝光检测，之后可移除或重新绑定监听。首帧未绑定时，同一实例不能中途首次绑定。`item-exposure-threshold` 在初始化时确定，不支持动态修改。
 - `section-header` 曝光统计仅支持 `enable-sticky=false` 场景；开启 `enable-sticky` 时暂不支持统计 `section-header` 曝光。
 
 ### sticky-section

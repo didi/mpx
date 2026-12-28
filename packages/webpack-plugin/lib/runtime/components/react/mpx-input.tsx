@@ -54,10 +54,9 @@ import {
   NativeTouchEvent
 } from 'react-native'
 import { warn } from '@mpxjs/utils'
-import { useUpdateEffect, useTransformStyle, useLayout, extendObject, isAndroid, getDefaultAllowFontScaling } from './utils'
+import { useUpdateEffect, useTransformStyle, useLayout, extendObject, isAndroid, getDefaultAllowFontScaling, resolveTextFontSizePercentStyle, resolveTextLineHeightPercentStyle, useNodesRef, useTextareaLineChange, HandlerRef } from './utils'
 import useInnerProps, { getCustomEvent } from './getInnerListeners'
-import useNodesRef, { HandlerRef } from './useNodesRef'
-import { FormContext, FormFieldValue, KeyboardAvoidContext } from './context'
+import { FormContext, FormFieldValue, KeyboardAvoidContext, TextPassThroughContext } from './context'
 import Portal from './mpx-portal'
 
 type InputStyle = Omit<
@@ -193,15 +192,14 @@ const Input = forwardRef<HandlerRef<TextInput, FinalInputProps>, FinalInputProps
 
   const tmpValue = useRef<string>(defaultValue)
   const cursorIndex = useRef<number>(0)
-  const lineCount = useRef<number>(0)
 
   const [inputValue, setInputValue] = useState(defaultValue)
-  const [contentHeight, setContentHeight] = useState(0)
   const [selection, setSelection] = useState({ start: -1, end: tmpValue.current.length })
+  const enableAutoHeight = !!(multiline && autoHeight)
   const styleObj = extendObject(
     { padding: 0, backgroundColor: '#fff' },
     style,
-    multiline && autoHeight ? { height: 'auto' } : {}
+    enableAutoHeight ? { height: 'auto' } : {}
   )
 
   const {
@@ -212,12 +210,24 @@ const Input = forwardRef<HandlerRef<TextInput, FinalInputProps>, FinalInputProps
     setHeight
   } = useTransformStyle(styleObj, { enableVar, parentWidth, parentHeight })
 
+  const inheritedStyle = useContext(TextPassThroughContext)
+  resolveTextFontSizePercentStyle(normalStyle, inheritedStyle)
+  const finalStyle = inheritedStyle ? extendObject({}, inheritedStyle, normalStyle) : normalStyle
+  resolveTextLineHeightPercentStyle(finalStyle, inheritedStyle)
+
   const nodeRef = useRef(null)
   useNodesRef(props, ref, nodeRef, {
-    style: normalStyle
+    style: finalStyle
   })
 
   const { layoutRef, layoutStyle, layoutProps } = useLayout({ props, hasSelfPercent, setWidth, setHeight, nodeRef })
+  const fontScaling = allowFontScaling ?? getDefaultAllowFontScaling()
+  const onContentSizeChange = useTextareaLineChange(
+    enableAutoHeight, tmpValue, finalStyle, fontScaling,
+    bindlinechange && ((event, detail) => {
+      bindlinechange(getCustomEvent('linechange', event, { detail, layoutRef }, props))
+    })
+  )
 
   useEffect(() => {
     if (value !== tmpValue.current) {
@@ -401,32 +411,6 @@ const Input = forwardRef<HandlerRef<TextInput, FinalInputProps>, FinalInputProps
     )
   }
 
-  const onContentSizeChange = (evt: NativeSyntheticEvent<TextInputContentSizeChangeEventData>) => {
-    const { width, height } = evt.nativeEvent.contentSize
-    if (width && height) {
-      if (!multiline || !autoHeight || height === contentHeight) return
-      lineCount.current += height > contentHeight ? 1 : -1
-      const lineHeight = lineCount.current === 0 ? 0 : height / lineCount.current
-      bindlinechange &&
-        bindlinechange(
-          getCustomEvent(
-            'linechange',
-            evt,
-            {
-              detail: {
-                height,
-                lineHeight,
-                lineCount: lineCount.current
-              },
-              layoutRef
-            },
-            props
-          )
-        )
-      setContentHeight(height)
-    }
-  }
-
   const resetValue = () => {
     tmpValue.current = ''
     setInputValue('')
@@ -472,14 +456,14 @@ const Input = forwardRef<HandlerRef<TextInput, FinalInputProps>, FinalInputProps
 
   // 使用 multiline 来修复光标位置问题
   // React Native 的 TextInput 在 textAlign center + placeholder 时光标会跑到右边
-  // 这个问题只在 Android 上出现
+  // 仅在 Android 上处理，密码框的 secureTextEntry 不支持 multiline
   // 参考：https://github.com/facebook/react-native/issues/28794 (Android only)
   const conditionalTextInputProps: {
     multiline?: boolean
     numberOfLines?: number
     enterKeyHint?: ConfirmType
   } = {}
-  if (isAndroid && !multiline && props.placeholder && normalStyle.textAlign === 'center') {
+  if (isAndroid && !multiline && !password && props.placeholder && finalStyle.textAlign === 'center') {
     conditionalTextInputProps.multiline = true
     conditionalTextInputProps.numberOfLines = 1
   }
@@ -494,8 +478,8 @@ const Input = forwardRef<HandlerRef<TextInput, FinalInputProps>, FinalInputProps
       layoutProps,
       {
         ref: nodeRef,
-        style: extendObject({}, normalStyle, layoutStyle),
-        allowFontScaling: allowFontScaling ?? getDefaultAllowFontScaling(),
+        style: layoutStyle ? extendObject({}, finalStyle, layoutStyle) : finalStyle,
+        allowFontScaling: fontScaling,
         inputMode: originalKeyboardType ? undefined : inputModeMap[type],
         keyboardType: originalKeyboardType,
         secureTextEntry: !!password,
