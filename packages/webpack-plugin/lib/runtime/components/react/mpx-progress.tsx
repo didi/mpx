@@ -34,8 +34,7 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import useInnerProps from './getInnerListeners'
-import useNodesRef, { HandlerRef } from './useNodesRef'
-import { useLayout, useTransformStyle, extendObject, useRunOnJSCallback } from './utils'
+import { useLayout, useTransformStyle, extendObject, useRunOnJSCallback, useNodesRef, HandlerRef } from './utils'
 import Portal from './mpx-portal'
 
 export interface ProgressProps {

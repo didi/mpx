@@ -5,26 +5,14 @@ import { extendObject, getDefaultAllowFontScaling, resolveTextLineHeightPercentS
 import { TextPassThroughContext } from './context'
 
 const InlineText = (props: TextProps): JSX.Element => {
-  const inheritedText = useContext(TextPassThroughContext)
-  const mergedStyle = inheritedText?.textStyle
-    ? extendObject({}, inheritedText.textStyle)
-    : undefined
+  const inheritedStyle = useContext(TextPassThroughContext)
   // inline-text 只包裹裸文本，消费继承文本样式中的相对 lineHeight，不处理本地样式。
-  if (inheritedText?.textStyle) {
-    resolveTextLineHeightPercentStyle(mergedStyle, inheritedText.textStyle)
-  }
-  const mergedProps = inheritedText?.pendingTextProps
-    ? extendObject({}, inheritedText.pendingTextProps, props)
-    : props
-  const {
-    allowFontScaling,
-    children
-  } = mergedProps
+  const mergedStyle = inheritedStyle && resolveTextLineHeightPercentStyle(extendObject({}, inheritedStyle))
 
-  return createElement(Text, extendObject({}, mergedProps, {
-    allowFontScaling: allowFontScaling ?? getDefaultAllowFontScaling(),
+  return createElement(Text, extendObject({}, props, {
+    allowFontScaling: props.allowFontScaling ?? getDefaultAllowFontScaling(),
     style: mergedStyle
-  }), children)
+  }), props.children)
 }
 
 InlineText.displayName = 'MpxInlineText'

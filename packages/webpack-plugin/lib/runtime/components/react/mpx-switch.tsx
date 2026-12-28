@@ -7,13 +7,12 @@
 import { Switch, SwitchProps, ViewStyle, NativeSyntheticEvent } from 'react-native'
 import { useRef, useEffect, forwardRef, JSX, useState, useContext, createElement } from 'react'
 import { warn } from '@mpxjs/utils'
-import useNodesRef, { HandlerRef } from './useNodesRef' // 引入辅助函数
 import useInnerProps, { getCustomEvent } from './getInnerListeners'
 
 import CheckBox from './mpx-checkbox'
 import Portal from './mpx-portal'
 import { FormContext, FormFieldValue } from './context'
-import { useTransformStyle, useLayout, extendObject } from './utils'
+import { useTransformStyle, useLayout, extendObject, useNodesRef, HandlerRef } from './utils'
 
 interface _SwitchProps extends SwitchProps {
   style?: ViewStyle

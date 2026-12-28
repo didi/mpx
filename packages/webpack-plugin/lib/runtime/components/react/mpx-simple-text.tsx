@@ -1,10 +1,9 @@
 import { Text, TextStyle, TextProps } from 'react-native'
-import { JSX, createElement, useContext, useRef } from 'react'
+import { JSX, createElement, useContext } from 'react'
 import useInnerProps from './getInnerListeners'
-import { extendObject, getDefaultAllowFontScaling, wrapChildren, isStringChildren, transformBoxSizing, splitStyle, isBoxSizingAffectingStyle, resolveTextFontSizePercentStyle, resolveTextLineHeightPercentStyle } from './utils'
+import { extendObject, getDefaultAllowFontScaling, wrapChildren, useMergedTextStyle, isStringChildren, transformBoxSizing, splitStyle, isBoxSizingAffectingStyle, resolveTextFontSizePercentStyle, resolveTextLineHeightPercentStyle } from './utils'
 import * as perf from '@mpxjs/perf'
-import { diffAndCloneA } from '@mpxjs/utils'
-import { TextPassThroughContext, TextPassThroughContextValue } from './context'
+import { TextPassThroughContext } from './context'
 
 const SimpleText = (props: TextProps): JSX.Element => {
   let idTotal = -1
@@ -19,32 +18,16 @@ const SimpleText = (props: TextProps): JSX.Element => {
       hasBoxSizingAffectingStyle = true
     }
   })
-  const inheritedText = useContext(TextPassThroughContext)
-  const resolvedTextStyle = resolveTextFontSizePercentStyle(textStyle, inheritedText?.textStyle)
-  // textStyle 仅在子节点非纯字符串时才需要透传给子级；按需计算 isStringChildren
-  const childTextStyle = resolvedTextStyle && !isStringChildren(props.children)
-    ? resolvedTextStyle
-    : undefined
-  const textPassThroughRef = useRef<TextPassThroughContextValue | null>(null)
-  let textPassThrough: TextPassThroughContextValue | null = null
-  if (childTextStyle) {
-    const nextTextPassThrough = {
-      textStyle: extendObject({}, inheritedText?.textStyle, childTextStyle)
-    }
-    if (diffAndCloneA(textPassThroughRef.current, nextTextPassThrough).diff) {
-      textPassThroughRef.current = nextTextPassThrough
-    }
-    textPassThrough = textPassThroughRef.current
-  }
+  const inheritedStyle = useContext(TextPassThroughContext)
+  const resolvedTextStyle = resolveTextFontSizePercentStyle(textStyle, inheritedStyle)
+  const childTextStyle = resolvedTextStyle && !isStringChildren(props.children) ? resolvedTextStyle : undefined
+  const textPassThrough = useMergedTextStyle(inheritedStyle, childTextStyle)
 
-  const mergedProps = inheritedText?.pendingTextProps
-    ? extendObject({}, inheritedText.pendingTextProps, props)
-    : props
-  const mergedStyle = inheritedText?.textStyle || props.style
-    ? extendObject({}, inheritedText?.textStyle, props.style, resolvedTextStyle) as TextStyle
+  const mergedStyle = inheritedStyle || props.style
+    ? extendObject({}, inheritedStyle, props.style, resolvedTextStyle) as TextStyle
     : undefined
   if (mergedStyle) {
-    resolveTextLineHeightPercentStyle(mergedStyle, inheritedText?.textStyle)
+    resolveTextLineHeightPercentStyle(mergedStyle, inheritedStyle)
     if (hasBoxSizingAffectingStyle) transformBoxSizing(mergedStyle as Record<string, any>)
   }
   if (__mpx_perf_framework__) perf.scopeEnd(idStyle)
@@ -55,9 +38,9 @@ const SimpleText = (props: TextProps): JSX.Element => {
   const innerProps = useInnerProps(
     extendObject(
       {},
-      mergedProps,
+      props,
       {
-        allowFontScaling: mergedProps.allowFontScaling ?? getDefaultAllowFontScaling(),
+        allowFontScaling: props.allowFontScaling ?? getDefaultAllowFontScaling(),
         style: mergedStyle
       }
     )
@@ -68,7 +51,7 @@ const SimpleText = (props: TextProps): JSX.Element => {
   let idCreate = -1
   if (__mpx_perf_framework__) idCreate = perf.scopeStart('simple-text:render:createElement')
   const result = createElement(Text, innerProps, wrapChildren(
-    mergedProps.children,
+    props.children,
     {
       hasVarDec: false,
       textPassThrough

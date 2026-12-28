@@ -13,8 +13,7 @@
 import { JSX, forwardRef, createElement } from 'react'
 import { TextInput } from 'react-native'
 import Input, { InputProps, PrivateInputProps } from './mpx-input'
-import { omit, extendObject } from './utils'
-import { HandlerRef } from './useNodesRef'
+import { omit, extendObject, HandlerRef } from './utils'
 
 export type TextareProps = Omit<
   InputProps & PrivateInputProps,
