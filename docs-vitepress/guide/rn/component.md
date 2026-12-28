@@ -35,7 +35,7 @@
 | ----------------------- | ------- | ------------- | ---------------------------------------------------------- |
 | enable-offset		  | boolean  |     `false`    | 设置是否要获取组件的布局信息，若设置了该属性，会在 e.target 中返回组件的 offsetLeft、offsetWidth 信息|
 | enable-var | boolean / `'use'` | `false` | 首次自动检测 CSS 变量能力；`'use'` 仅预留动态使用，`true` 预留动态声明与使用。见 [CSS 变量](./style.md#var-function) |
-| enable-text-pass-through | boolean | `false` | RN 环境特有属性，开启文本样式和文本属性透传上下文，请在动态添加文本样式或文本属性时开启 |
+| enable-text-pass-through | boolean | `false` | 首帧无文本样式且后续需动态添加时开启。仅修改截断属性无需开启 |
 | parent-width		  | number  |         | 父组件宽度，主要用于百分比计算的场景，如 width: calc(100% - 20px)，需要在外部传递父组件的宽度|
 | parent-height		  | number  |         | 父组件高度，主要用于百分比计算的场景，如 height: calc(100% - 20px),需要在外部传递父组件的高度|
 
@@ -107,6 +107,8 @@
 
 ### scroll-view
 可滚动视图区域。
+
+开启自定义下拉刷新时，`slot="refresher"` 区域和正文都能继承 `scroll-view` 的文本样式和 CSS 变量。需要截断时，在[目标文本](./style.md#text-props-transfer)上单独声明。
 
 属性
 
@@ -380,6 +382,8 @@ movable-view的可移动区域。
 ### input
 输入框。
 
+输入文字遵循[文本样式继承规则](./style.md#inheritance-rule)，本地声明优先。祖先的 `numberOfLines` 和 `ellipsizeMode` 不会传给输入框。需要单独设置占位文字颜色时使用 `placeholder-style` 或 `placeholder-class`。
+
 属性
 
 | 属性名                   | 类型     | 默认值         | 说明                                                       |
@@ -419,6 +423,8 @@ movable-view的可移动区域。
 ### textarea
 多行输入框。
 
+文本样式继承和占位文字规则与 [input](#input) 相同。设置相对行高时，按多行输入框自身的最终字号计算。
+
 属性
 
 | 属性名                   | 类型     | 默认值         | 说明                                                       |
@@ -451,8 +457,10 @@ movable-view的可移动区域。
 | focus            | 输入框聚焦时触发，`event.detail = { value }`，不支持 `height`                            |
 | blur             | 输入框失去焦点时触发，`event.detail = { value }`，不支持 `encryptedValue`、`encryptError` |
 | confirm          | 点击完成按钮时触发，`event.detail = { value }`                                          |
-| linechange       | 输入框行数变化时调用，`event.detail = { height: 0, lineCount: 0 }`，不支持 `heightRpx`    |
+| linechange       | 首次渲染时需同时开启 `auto-height` 并绑定 `bindlinechange`，之后可关闭自动增高或移除监听。首次测量及估算行数变化时触发，`event.detail` 包含 `height`、`lineHeight` 和 `lineCount`，不支持 `heightRpx`。 |
 | selectionchange | 选区改变事件, `event.detail = {selectionStart, selectionEnd}`                                         |
+
+> `linechange` 的行数估算仅支持 RN 新架构（Fabric），根据原生输入框上报的内容高度计算。没有明确行高时，按字号的 1.2 倍估算，不同字体可能产生偏差。依赖行数的场景建议显式设置 `line-height`。程序修改 `value` 后，若原生端没有上报新尺寸，事件可能漏报。
 
 ### progress
 进度条。

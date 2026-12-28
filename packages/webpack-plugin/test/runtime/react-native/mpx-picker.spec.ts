@@ -316,7 +316,7 @@ describe('MpxPicker RN runtime', () => {
     const textProvider = findElementByType(triggerView, TextPassThroughContext.Provider)
 
     expect(triggerView.props.style).toEqual({ width: 100 })
-    expect(textProvider.props.value.textStyle).toEqual({
+    expect(textProvider.props.value).toEqual({
       color: 'red',
       fontSize: 20
     })

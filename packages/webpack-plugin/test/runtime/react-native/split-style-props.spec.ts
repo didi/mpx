@@ -14,7 +14,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }))
 
 // eslint-disable-next-line import/first
-import { splitProps, splitStyle } from '../../../lib/runtime/components/react/utils'
+import { splitStyle } from '../../../lib/runtime/components/react/utils'
 
 describe('runtime splitStyle', () => {
   test('reuses the original style object when no text/background style exists', () => {
@@ -48,29 +48,5 @@ describe('runtime splitStyle', () => {
 
     expect(result.innerStyle).toEqual({ width: 100, height: 50 })
     expect(result.textStyle).toEqual({ color: 'red' })
-  })
-})
-
-describe('runtime splitProps', () => {
-  test('reuses the original props object when no text prop exists', () => {
-    const props = { id: 'view', accessible: true }
-    const result = splitProps(props)
-
-    expect(result.innerProps).toBe(props)
-    expect(result.textProps).toBeUndefined()
-  })
-
-  test('copies props before the first text prop only when a text prop exists', () => {
-    const onPress = jest.fn()
-    const props = {
-      id: 'view',
-      numberOfLines: 1,
-      onPress,
-      ellipsizeMode: 'tail'
-    }
-    const result = splitProps(props)
-
-    expect(result.innerProps).toEqual({ id: 'view', onPress })
-    expect(result.textProps).toEqual({ numberOfLines: 1, ellipsizeMode: 'tail' })
   })
 })

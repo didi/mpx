@@ -3,8 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { SelectorProps, Obj, RangeItem } from './type'
 import MpxPickerView from '../mpx-picker-view'
 import MpxPickerViewColumn from '../mpx-picker-view-column'
-import { HandlerRef } from '../useNodesRef'
-import { useUpdateEffect } from '../utils'
+import { useUpdateEffect, HandlerRef } from '../utils'
 
 const styles = StyleSheet.create({
   pickerContainer: {

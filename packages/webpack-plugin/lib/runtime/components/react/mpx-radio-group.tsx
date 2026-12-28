@@ -20,8 +20,7 @@ import { warn } from '@mpxjs/utils'
 
 import { FormContext, FormFieldValue, RadioGroupContext, GroupValue } from './context'
 import useInnerProps, { getCustomEvent } from './getInnerListeners'
-import useNodesRef, { HandlerRef } from './useNodesRef'
-import { useLayout, useTransformStyle, wrapChildren, extendObject } from './utils'
+import { useLayout, useTransformStyle, wrapChildren, extendObject, splitStyle, useTextPassThrough, useNodesRef, HandlerRef } from './utils'
 import Portal from './mpx-portal'
 
 export interface RadioGroupProps {
@@ -29,6 +28,7 @@ export interface RadioGroupProps {
   style?: ViewStyle & Record<string, any>
   'enable-offset'?: boolean
   'enable-var'?: boolean | 'use'
+  'enable-text-pass-through'?: boolean
   'parent-width'?: number
   'parent-height'?: number
   children: ReactNode
@@ -42,6 +42,7 @@ const radioGroup = forwardRef<
   const {
     style = {},
     'enable-var': enableVar,
+    'enable-text-pass-through': enableTextPassThrough,
     'parent-width': parentWidth,
     'parent-height': parentHeight
   } = props
@@ -74,6 +75,13 @@ const radioGroup = forwardRef<
     setWidth,
     setHeight
   } = useTransformStyle(style, { enableVar, parentWidth, parentHeight, defaultStyle })
+
+  const { textStyle, backgroundStyle, innerStyle } = splitStyle(normalStyle)
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
+
+  if (backgroundStyle) {
+    warn('RadioGroup does not support background image-related styles!')
+  }
 
   const nodeRef = useRef(null)
   useNodesRef(props, ref, nodeRef, { style: normalStyle })
@@ -143,7 +151,7 @@ const radioGroup = forwardRef<
       layoutProps,
       {
         ref: nodeRef,
-        style: extendObject({}, normalStyle, layoutStyle)
+        style: extendObject({}, innerStyle, layoutStyle)
       }
     ),
     [
@@ -165,7 +173,8 @@ const radioGroup = forwardRef<
         props.children,
         {
           hasVarDec,
-          varContext
+          varContext,
+          textPassThrough
         }
       )
     )

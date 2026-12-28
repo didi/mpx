@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, useContext, forwardRef, useMemo, createElement, ReactNode, useId } from 'react'
 import { Animated, StyleSheet, View, NativeSyntheticEvent, ViewStyle, LayoutChangeEvent, useAnimatedValue } from 'react-native'
 import { ScrollViewContext, StickyContext } from './context'
-import useNodesRef, { HandlerRef } from './useNodesRef'
-import { splitProps, splitStyle, useTransformStyle, wrapChildren, useLayout, extendObject, useTextPassThrough, useStableCallback } from './utils'
+import { splitStyle, useTransformStyle, wrapChildren, useLayout, extendObject, useTextPassThrough, useStableCallback, useNodesRef, HandlerRef } from './utils'
 import { error } from '@mpxjs/utils'
 import useInnerProps, { getCustomEvent } from './getInnerListeners'
 
@@ -18,8 +17,7 @@ interface StickyHeaderProps {
   bindstickontopchange?: (e: NativeSyntheticEvent<unknown>) => void;
 }
 
-const _StickyHeader = forwardRef<HandlerRef<View, StickyHeaderProps>, StickyHeaderProps>((stickyHeaderProps: StickyHeaderProps = {}, ref): JSX.Element => {
-  const { textProps, innerProps: props = {} } = splitProps(stickyHeaderProps)
+const _StickyHeader = forwardRef<HandlerRef<View, StickyHeaderProps>, StickyHeaderProps>((props: StickyHeaderProps = {}, ref): JSX.Element => {
   const {
     style,
     bindstickontopchange,
@@ -50,7 +48,7 @@ const _StickyHeader = forwardRef<HandlerRef<View, StickyHeaderProps>, StickyHead
   const { layoutRef, layoutProps } = useLayout({ props, hasSelfPercent, setWidth, setHeight, nodeRef: headerRef, onLayout })
 
   const { textStyle, innerStyle = {} } = splitStyle(normalStyle)
-  const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
 
   const headerTopAnimated = useAnimatedValue(0)
   const [hasMeasured, setHasMeasured] = useState(false)
