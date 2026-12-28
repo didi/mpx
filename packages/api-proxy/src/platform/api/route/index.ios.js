@@ -32,6 +32,17 @@ function isLock (navigationHelper, type, options) {
   return false
 }
 
+function canNavigate (navigation, navigationHelper, type, options = {}) {
+  if (!navigation || !navigationHelper) {
+    failHandle({ errMsg: `${type}:fail navigation is not available` }, options.fail, options.complete)
+    return false
+  }
+  return !isLock(navigationHelper, type, options)
+}
+
+global.__navigationHelper = global.__navigationHelper || {}
+global.__navigationHelper.canNavigate = canNavigate
+
 function navigateTo (options = {}) {
   const navigationHelper = global.__navigationHelper
   if (isLock(navigationHelper, 'navigateTo', options)) {
