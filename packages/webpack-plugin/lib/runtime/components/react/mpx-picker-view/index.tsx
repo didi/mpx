@@ -1,15 +1,15 @@
 import { View } from 'react-native'
 import React, { createElement, forwardRef, useRef } from 'react'
 import useInnerProps, { getCustomEvent } from '../getInnerListeners'
-import useNodesRef, { HandlerRef } from '../useNodesRef'
 import {
   useLayout,
-  splitProps,
   splitStyle,
   wrapChildren,
   useTransformStyle,
   extendObject,
-  useTextPassThrough
+  useTextPassThrough,
+  useNodesRef,
+  HandlerRef
 } from '../utils'
 import Portal from '../mpx-portal'
 import type { AnyFunc } from '../types/common'
@@ -103,9 +103,8 @@ const _PickerView = forwardRef<HandlerRef<View, PickerViewProps>, PickerViewProp
     layoutProps,
     layoutStyle
   } = useLayout({ props, hasSelfPercent, setWidth, setHeight, nodeRef: nodeRef })
-  const { textProps } = splitProps(props)
   const { textStyle } = splitStyle(normalStyle)
-  const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
 
   const onSelectChange = (columnIndex: number, selectedIndex: number) => {
     const activeValue = activeValueRef.current

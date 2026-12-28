@@ -1,6 +1,6 @@
 import { View, ViewProps, TextStyle } from 'react-native'
 import { createElement } from 'react'
-import { splitProps, splitStyle, wrapChildren, extendObject, useTextPassThrough, transformBoxSizing, isBoxSizingAffectingStyle } from './utils'
+import { splitStyle, wrapChildren, extendObject, useTextPassThrough, transformBoxSizing, isBoxSizingAffectingStyle } from './utils'
 import useInnerProps from './getInnerListeners'
 import * as perf from '@mpxjs/perf'
 
@@ -8,14 +8,13 @@ interface SimpleViewProps extends ViewProps {
   'enable-text-pass-through'?: boolean
 }
 
-const SimpleView = (simpleViewProps: SimpleViewProps): JSX.Element => {
+const SimpleView = (props: SimpleViewProps): JSX.Element => {
   let idTotal = -1
   if (__mpx_perf_framework__) idTotal = perf.scopeStart('simple-view:render')
 
   // ───── style 阶段 ─────
   let idStyle = -1
   if (__mpx_perf_framework__) idStyle = perf.scopeStart('simple-view:render:style')
-  const { textProps, innerProps: props = {} } = splitProps(simpleViewProps)
   const enableTextPassThrough = props['enable-text-pass-through']
 
   let hasBoxSizingAffectingStyle = false
@@ -24,7 +23,7 @@ const SimpleView = (simpleViewProps: SimpleViewProps): JSX.Element => {
       hasBoxSizingAffectingStyle = true
     }
   })
-  const textPassThrough = useTextPassThrough(textStyle as TextStyle, textProps, { enableTextPassThrough })
+  const textPassThrough = useTextPassThrough(textStyle as TextStyle, enableTextPassThrough)
 
   let styleObj: Record<string, any> = innerStyle
   if (hasBoxSizingAffectingStyle) {

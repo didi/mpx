@@ -5,8 +5,7 @@ import { JSX, useRef, forwardRef, ReactNode, useCallback, createElement } from '
 import { View, ViewStyle, NativeSyntheticEvent } from 'react-native'
 import { noop, warn } from '@mpxjs/utils'
 import useInnerProps, { getCustomEvent, isLabelControlHandled } from './getInnerListeners'
-import useNodesRef, { HandlerRef } from './useNodesRef'
-import { splitProps, splitStyle, useLayout, useTransformStyle, wrapChildren, extendObject, useTextPassThrough } from './utils'
+import { splitStyle, useLayout, useTransformStyle, wrapChildren, extendObject, useTextPassThrough, useNodesRef, HandlerRef } from './utils'
 import { LabelContext, LabelContextValue } from './context'
 import Portal from './mpx-portal'
 
@@ -23,8 +22,7 @@ export interface LabelProps {
 }
 
 const Label = forwardRef<HandlerRef<View, LabelProps>, LabelProps>(
-  (labelProps, ref): JSX.Element => {
-    const { textProps, innerProps: props = {} } = splitProps(labelProps)
+  (props, ref): JSX.Element => {
     const propsRef = useRef<any>({})
 
     const {
@@ -57,7 +55,7 @@ const Label = forwardRef<HandlerRef<View, LabelProps>, LabelProps>(
     const { layoutRef, layoutStyle, layoutProps } = useLayout({ props, hasSelfPercent, setWidth, setHeight, nodeRef })
 
     const { textStyle, backgroundStyle, innerStyle = {} } = splitStyle(normalStyle)
-    const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+    const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
 
     if (backgroundStyle) {
       warn('Label does not support background image-related styles!')

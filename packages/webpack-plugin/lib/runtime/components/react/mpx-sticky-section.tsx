@@ -1,8 +1,7 @@
 
 import { useRef, forwardRef, createElement, ReactNode, useCallback, useMemo } from 'react'
 import { View, ViewStyle } from 'react-native'
-import useNodesRef, { HandlerRef } from './useNodesRef'
-import { splitProps, splitStyle, useTransformStyle, wrapChildren, useLayout, extendObject, useTextPassThrough } from './utils'
+import { splitStyle, useTransformStyle, wrapChildren, useLayout, extendObject, useTextPassThrough, useNodesRef, HandlerRef } from './utils'
 import { StickyContext } from './context'
 import useInnerProps from './getInnerListeners'
 
@@ -16,8 +15,7 @@ interface StickySectionProps {
   'parent-height'?: number;
 }
 
-const _StickySection = forwardRef<HandlerRef<View, StickySectionProps>, StickySectionProps>((stickySectionProps: StickySectionProps = {}, ref): JSX.Element => {
-  const { textProps, innerProps: props = {} } = splitProps(stickySectionProps)
+const _StickySection = forwardRef<HandlerRef<View, StickySectionProps>, StickySectionProps>((props: StickySectionProps = {}, ref): JSX.Element => {
   const {
     style,
     'enable-var': enableVar,
@@ -39,7 +37,7 @@ const _StickySection = forwardRef<HandlerRef<View, StickySectionProps>, StickySe
   const { layoutRef, layoutProps, layoutStyle } = useLayout({ props, hasSelfPercent, setWidth, setHeight, nodeRef: sectionRef, onLayout })
 
   const { textStyle, innerStyle = {} } = splitStyle(normalStyle)
-  const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
 
   const stickyHeaders = useRef<Map<string, any>>(new Map())
 

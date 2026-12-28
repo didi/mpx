@@ -1,10 +1,5 @@
-const {
-  compareModulesByPreOrderIndexOrIdentifier
-} = require('webpack/lib/util/comparators')
-const {
-  assignAscendingModuleIds,
-  getUsedModuleIdsAndModules
-} = require('webpack/lib/ids/IdHelpers')
+const { compareModulesByPreOrderIndexOrIdentifier } = require('webpack').util.comparators
+const { assignAscendingModuleIds, getUsedModuleIdsAndModules } = require('../utils/webpack-compat')
 
 /** @typedef {import("../Compiler")} Compiler */
 /** @typedef {import("../Module")} Module */

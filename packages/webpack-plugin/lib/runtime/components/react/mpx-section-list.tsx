@@ -5,7 +5,7 @@ import type { SectionListData, SectionListProps as RNSectionListProps } from 're
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { error, hasOwn } from '@mpxjs/utils'
 import useInnerProps, { getCustomEvent } from './getInnerListeners'
-import { extendObject, useLayout, useTransformStyle, GestureHandler, flatGesture, wrapChildren, splitStyle, useTextPassThrough, splitProps } from './utils'
+import { extendObject, useLayout, useTransformStyle, GestureHandler, flatGesture, wrapChildren, splitStyle, useTextPassThrough } from './utils'
 import Portal from './mpx-portal'
 interface ListItem {
   isSectionHeader?: boolean;
@@ -115,7 +115,6 @@ interface MpxSectionListProps {
   'refresher-enabled'?: boolean;
   'show-scrollbar'?: boolean;
   'refresher-triggered'?: boolean;
-  'enable-item-exposure'?: boolean;
   'item-exposure-threshold'?: number;
   'wait-for'?: Array<GestureHandler>;
   'simultaneous-handlers'?: Array<GestureHandler>;
@@ -142,8 +141,7 @@ const getExposurePercentThreshold = (threshold = 0) => {
   return Math.max(0, Math.min(100, threshold))
 }
 
-const _SectionList = forwardRef<any, MpxSectionListProps>((sectionListProps = {}, ref) => {
-  const { textProps, innerProps: props = {} } = splitProps(sectionListProps)
+const _SectionList = forwardRef<any, MpxSectionListProps>((props = {}, ref) => {
   const {
     enhanced = false,
     bounces = true,
@@ -176,8 +174,7 @@ const _SectionList = forwardRef<any, MpxSectionListProps>((sectionListProps = {}
     'refresher-enabled': refresherEnabled,
     'show-scrollbar': showScrollbar = true,
     'refresher-triggered': refresherTriggered,
-    'enable-item-exposure': enableItemExposure = false,
-    'item-exposure-threshold': itemExposureThreshold = 0,
+    'item-exposure-threshold': itemExposureThreshold,
     'simultaneous-handlers': originSimultaneousHandlers,
     'wait-for': waitFor,
     binditemexposure
@@ -194,17 +191,8 @@ const _SectionList = forwardRef<any, MpxSectionListProps>((sectionListProps = {}
   const exposureIndexMap = useRef<{ [key: number]: ItemExposureIndexInfo }>({})
   const itemLayoutsRef = useRef<ItemLayoutInfo[]>([])
   const itemExposureState = useRef<{ [key: string]: boolean }>({})
-  const enableStickyRef = useRef(enableSticky)
-  const bindItemExposureRef = useRef<typeof binditemexposure>()
   const propsRef = useRef(props)
-  const initialEnableItemExposureRef = useRef(enableItemExposure)
-  const enableItemExposureOnInit = initialEnableItemExposureRef.current
-  const itemExposureViewabilityConfig = useRef<ItemExposureViewabilityConfig>()
-  if (enableItemExposureOnInit && !itemExposureViewabilityConfig.current) {
-    itemExposureViewabilityConfig.current = {
-      itemVisiblePercentThreshold: getExposurePercentThreshold(itemExposureThreshold)
-    }
-  }
+  const enableItemExposureOnInit = useRef(!!binditemexposure).current
 
   const {
     normalStyle,
@@ -217,16 +205,14 @@ const _SectionList = forwardRef<any, MpxSectionListProps>((sectionListProps = {}
   } = useTransformStyle(style, { enableVar, parentWidth, parentHeight })
 
   const { textStyle, innerStyle = {} } = splitStyle(normalStyle)
-  const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
 
   const { layoutRef, layoutStyle, layoutProps } = useLayout({ props, hasSelfPercent, setWidth, setHeight, nodeRef: scrollViewRef })
 
-  if (enableItemExposureOnInit !== enableItemExposure) {
-    error('[Mpx runtime error]: [enable-item-exposure] cannot be toggled at runtime. Set its value once at component initialization.')
+  if (binditemexposure && !enableItemExposureOnInit) {
+    error('[Mpx runtime error]: [binditemexposure] must be bound on the first render.')
   }
 
-  enableStickyRef.current = enableSticky
-  bindItemExposureRef.current = binditemexposure
   propsRef.current = props
 
   const onRefresh = () => {
@@ -262,39 +248,37 @@ const _SectionList = forwardRef<any, MpxSectionListProps>((sectionListProps = {}
 
   const itemExposureViewabilityPairs = useRef<ItemExposureViewabilityPair[]>()
   if (enableItemExposureOnInit && !itemExposureViewabilityPairs.current) {
-    const itemExposureViewabilityConfigValue = itemExposureViewabilityConfig.current as ItemExposureViewabilityConfig
+    const threshold = getExposurePercentThreshold(itemExposureThreshold)
     itemExposureViewabilityPairs.current = [
       {
-        viewabilityConfig: itemExposureViewabilityConfigValue,
+        viewabilityConfig: { itemVisiblePercentThreshold: threshold },
         onViewableItemsChanged: ({ changed }) => {
-          const bindItemExposure = bindItemExposureRef.current
-          if (!bindItemExposure) return
-
-          const exposedItems: ItemExposureDetail[] = []
+          const bindItemExposure = propsRef.current.binditemexposure
+          const exposedItems: ItemExposureDetail[] | undefined = bindItemExposure && []
           changed.forEach((viewToken) => {
+            // 暂停通知时仍跟踪离屏，只有真正离屏的项才允许再次曝光。
+            if (!viewToken.isViewable) {
+              const info = viewToken.index != null && exposureIndexMap.current[viewToken.index]
+              if (info) delete itemExposureState.current[info.index]
+              return
+            }
+            if (!exposedItems) return
             const exposureInfo = getItemExposureInfo(viewToken)
             if (!exposureInfo) return
 
             const { index, itemData, layout } = exposureInfo
-            const key = `${index}`
-
-            if (!viewToken.isViewable) {
-              delete itemExposureState.current[key]
-              return
-            }
-
-            if (!itemExposureState.current[key]) {
-              itemExposureState.current[key] = true
+            if (!itemExposureState.current[index]) {
+              itemExposureState.current[index] = true
               exposedItems.push({
                 index,
                 itemData,
                 layout,
-                threshold: itemExposureViewabilityConfigValue.itemVisiblePercentThreshold
+                threshold
               })
             }
           })
 
-          if (exposedItems.length) {
+          if (bindItemExposure && exposedItems?.length) {
             bindItemExposure(
               getCustomEvent('itemexposure', {}, {
                 detail: {
@@ -324,7 +308,7 @@ const _SectionList = forwardRef<any, MpxSectionListProps>((sectionListProps = {}
     if (viewIndex == null) return null
     const indexInfo = exposureIndexMap.current[viewIndex]
     if (!indexInfo) return null
-    if (indexInfo.type === 'header' && enableStickyRef.current) return null
+    if (indexInfo.type === 'header' && propsRef.current['enable-sticky']) return null
     const layoutInfo = itemLayoutsRef.current[viewIndex]
     const layout = {
       offset: layoutInfo ? layoutInfo.offset : 0,
@@ -573,8 +557,8 @@ const _SectionList = forwardRef<any, MpxSectionListProps>((sectionListProps = {}
   }, [convertedListData, useListHeader, itemHeight.value, itemHeight.getter, sectionHeaderHeight.value, sectionHeaderHeight.getter, sectionFooterHeight.value, sectionFooterHeight.getter, listHeaderHeight])
 
   useEffect(() => {
-    itemExposureState.current = {}
-  }, [convertedListData, enableSticky])
+    if (enableItemExposureOnInit) itemExposureState.current = {}
+  }, [convertedListData, enableSticky, enableItemExposureOnInit])
 
   const scrollAdditionalProps = extendObject(
     {
@@ -654,7 +638,7 @@ const _SectionList = forwardRef<any, MpxSectionListProps>((sectionListProps = {}
     'end-reached-threshold',
     'refresher-triggered',
     'refresher-enabled',
-    'enable-item-exposure',
+    'enable-item-exposure', // 旧属性仅过滤，避免透传到 RN
     'item-exposure-threshold',
     'bindrefresherrefresh',
     'bindscrolltolower',

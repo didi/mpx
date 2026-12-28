@@ -67,13 +67,13 @@ import { JSX, useRef, forwardRef, createElement } from 'react'
 import Video, { DRMType, ReactVideoSourceProperties, VideoRef, OnVideoErrorData, OnPlaybackRateChangeData, OnControlsVisibilityChange, OnBufferData, OnSeekData, OnProgressData } from 'react-native-video'
 import { StyleSheet, View, Platform, ViewStyle } from 'react-native'
 import {
-  splitProps,
   useTransformStyle,
   useLayout,
-  extendObject
+  extendObject,
+  useNodesRef,
+  HandlerRef
 } from './utils'
 import useInnerProps, { getCustomEvent } from './getInnerListeners'
-import useNodesRef, { HandlerRef } from './useNodesRef'
 import Portal from './mpx-portal'
 
 interface VideoProps {
@@ -124,8 +124,7 @@ const styles = StyleSheet.create({
   }
 })
 
-const MpxVideo = forwardRef<HandlerRef<View, VideoProps>, VideoProps>((videoProps: VideoProps, ref): JSX.Element => {
-  const { innerProps: props = {} } = splitProps(videoProps)
+const MpxVideo = forwardRef<HandlerRef<View, VideoProps>, VideoProps>((props: VideoProps, ref): JSX.Element => {
   const {
     src,
     autoplay = false,

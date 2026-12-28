@@ -92,7 +92,7 @@ Mpx 是一个以微信小程序语法为基础、进行了类 Vue 语法拓展�
 4. **模板内方法调用**：模板 Mustache 表达式不调用普通方法，相关逻辑使用 `computed` / `wxs` 实现；i18n 翻译函数除外。
 5. **i18n 函数命名**：组合式 API 中 `useI18n()` 解构出的翻译函数以原名 `t` / `tc` / `te` / `tm` 暴露给模板，不要重命名。
 6. **事件传参**：自定义参数优先通过内联传参语法（如 `bindtap="handleTap('param')"`）传递，不要使用 `data-` dataset 属性绕行传参。
-7. **文字节点**：文字内容优先由 `text` 显式包裹，避免依赖框架为 `view` 中的裸文字补节点；跨平台布局对齐方案见[样式开发最佳实践 · text 跨平台布局对齐](./references/rn-style-practice.md#text-跨平台布局对齐)。
+7. **文字节点**：文字内容优先用 `text` 显式包裹。需要[截断](./references/rn-style-practice.md#文本溢出处理)时，在目标 `text` 上声明 `numberOfLines` 和 `ellipsizeMode`。容器上的截断属性只作用于直接包裹的裸文本。跨平台布局对齐方案见[样式开发最佳实践 · text 跨平台布局对齐](./references/rn-style-practice.md#text-跨平台布局对齐)。
 8. **动态样式绑定**：动态 `class` / `style` 使用 `wx:class` / `wx:style` 指令，不要在属性值内使用 `{{}}` 拼接。
 9. **selector 映射**：selector 类 API 引用的模板节点须声明空 `wx:ref`，完成编译期映射。
 
@@ -110,7 +110,7 @@ Mpx 是一个以微信小程序语法为基础、进行了类 Vue 语法拓展�
 1. **能力判断口径**：样式属性是否支持以[样式能力参考](./references/rn-style-reference.md)为准，不要以 RN 原生样式能力为准；Mpx2RN 已抹平支持的简写属性、CSS 变量、`calc()`、媒体查询、`rpx`、颜色格式和文本继承等能力无需额外替换或条件编译。
 2. **选择器单类化**：展开预处理语言中的嵌套选择器，不要使用复合选择器、伪类或伪元素等 RN 不支持的选择器；改为单类等效实现后，同步更新 `<template>` 与 `<script>` 中的引用。逗号分隔的并列单类选择器可以直接使用。
 3. **动态样式绑定**：优先使用 `wx:class` / `wx:style` 指令，不要在 `class` / `style` 属性中拼接 `{{}}` 插值表达式。
-4. **按需样式能力预声明**：基础组件的 CSS 变量、文本样式与文本属性透传、背景图像、API 动画或 transition 可能在首次渲染后由动态样式或属性引入时，分别通过 `enable-var` / `enable-text-pass-through` / `enable-background` / `enable-animation` 在首次渲染时预声明；`hover-class` 的存在状态和 `enable-animation` 的动画类型在同一组件实例生命周期内保持稳定。仅普通值变化且能力类型始终存在时无需冗余预声明。详见[样式开发最佳实践 · 按需样式能力预声明](./references/rn-style-practice.md#按需样式能力预声明)。
+4. **按需样式能力预声明**：基础组件的 CSS 变量、文本样式透传、背景图像、API 动画或 transition 可能在首次渲染后由动态样式或属性引入时，分别通过 `enable-var` / `enable-text-pass-through` / `enable-background` / `enable-animation` 在首次渲染时预声明。仅动态修改截断属性无需预声明。`hover-class` 的存在状态和 `enable-animation` 的动画类型在同一组件实例生命周期内保持稳定。仅普通值变化且能力类型始终存在时无需冗余预声明。详见[样式开发最佳实践 · 按需样式能力预声明](./references/rn-style-practice.md#按需样式能力预声明)。
 5. **节点复用与 Hook 稳定性**：条件分支或列表渲染可能复用同一基础组件节点，且各分支或列表项使用的按需样式能力不一致时，优先提供独立且稳定的 `key` / `wx:key`；无法提供时，按所有可能能力的并集在每个可能复用的节点上添加 `enable-*` 预声明，避免复用前后改变 Hook 调用。
 6. **跨端兼容方案优先**：优先采用[样式开发最佳实践](./references/rn-style-practice.md)中的跨端兼容方案，根据具体方案的平台兼容性选择处理方式：
    - **等效替换**：适配方案在原平台与 RN 平台均生效时，直接在全平台应用；例如将复合选择器改为等效单类选择器、将伪元素改为真实节点、将 `grid` / `float` 改为 Flex 布局。
