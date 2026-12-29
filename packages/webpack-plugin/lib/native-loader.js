@@ -6,6 +6,7 @@ const async = require('async')
 const { matchCondition } = require('./utils/match-condition')
 const { JSON_JS_EXT } = require('./utils/const')
 const getEntryName = require('./utils/get-entry-name')
+const getRelativePath = require('./utils/get-relative-path')
 const AppEntryDependency = require('./dependencies/AppEntryDependency')
 const RecordResourceMapDependency = require('./dependencies/RecordResourceMapDependency')
 const RecordModuleIdMapDependency = require('./dependencies/RecordModuleIdMapDependency')
@@ -231,7 +232,7 @@ module.exports = function (content) {
       // 注入模块id及资源路径
       let output = `global.currentModuleId = ${JSON.stringify(moduleId)}\n`
       if (!isProduction) {
-        output += `global.currentResource = ${JSON.stringify(filePath)}\n`
+        output += `global.currentResource = ${JSON.stringify(getRelativePath(mpx.projectRoot, filePath))}\n`
       }
 
       output += `global.currentCtor = ${ctor}\n`

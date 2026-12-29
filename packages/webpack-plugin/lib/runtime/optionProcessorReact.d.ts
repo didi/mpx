@@ -16,9 +16,10 @@ interface AsyncModule {
 
 interface AsyncSuspenseProps {
   type: 'component' | 'page'
+  targetName: string
+  hostPath?: string
   chunkName: string
   moduleId: string
-  mpxFileResource?: string
   getFallback?: () => ComponentType<unknown>
   getLoading?: () => ComponentType<unknown>
   getChildren: () => Promise<AsyncModule>

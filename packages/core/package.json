@@ -31,6 +31,7 @@
     "@react-navigation/native": "*",
     "@react-navigation/native-stack": "*",
     "react": "*",
+    "react-is": "*",
     "react-native": "*",
     "react-native-gesture-handler": "*",
     "react-native-linear-gradient": "*",
@@ -56,6 +57,9 @@
       "optional": true
     },
     "react": {
+      "optional": true
+    },
+    "react-is": {
       "optional": true
     },
     "react-native": {

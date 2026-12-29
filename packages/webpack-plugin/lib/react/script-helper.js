@@ -4,6 +4,7 @@ const parseRequest = require('../utils/parse-request')
 const shallowStringify = require('../utils/shallow-stringify')
 const normalize = require('../utils/normalize')
 const addQuery = require('../utils/add-query')
+const getRelativePath = require('../utils/get-relative-path')
 
 function stringifyRequest (loaderContext, request) {
   return loaderUtils.stringifyRequest(loaderContext, request)
@@ -16,28 +17,27 @@ function getAsyncChunkName (chunkName) {
   return ''
 }
 
-function getAsyncSuspense (type, moduleId, componentRequest, componentName, chunkName, getFallback, getLoading, isProduction) {
+function getAsyncSuspense (type, moduleId, componentRequest, targetName, chunkName, getFallback, { getLoading, hostPath }) {
   return `getAsyncSuspense({
   type: ${JSON.stringify(type)},
+  targetName: ${JSON.stringify(targetName)},
+  ${hostPath ? `hostPath: ${JSON.stringify(hostPath)},` : ''}
   moduleId: ${JSON.stringify(moduleId)},
   chunkName: ${JSON.stringify(chunkName)},
-  ${!isProduction ? `mpxFileResource: ${componentRequest},` : ''}
   ${getFallback ? `getFallback: ${getFallback},` : ''}
   ${getLoading ? `getLoading: ${getLoading},` : ''}
   getChildren () {
-    return import(${getAsyncChunkName(chunkName)}${componentRequest}).then(function (res) {
-      return getComponent(res, {displayName: ${JSON.stringify(componentName)}${!isProduction ? `, mpxFileResource: ${componentRequest}` : ''}})
-    })
+    return import(${getAsyncChunkName(chunkName)}${componentRequest})
   }
 })`
 }
 
-function getComponent (componentRequest, componentName, isProduction) {
-  return `getComponent(require(${componentRequest}), {displayName: ${JSON.stringify(componentName)}${!isProduction ? `, mpxFileResource: ${componentRequest}` : ''}})`
+function getComponent (componentRequest, componentName, context) {
+  return `getComponent(require(${componentRequest}), {displayName: ${JSON.stringify(componentName)}}${context ? `, ${JSON.stringify(context)}` : ''})`
 }
 
-function getBuiltInComponent (componentRequest) {
-  return `getComponent(require(${componentRequest}), {__mpxBuiltIn: true})`
+function getBuiltInComponent (componentRequest, componentName, hostPath) {
+  return `getComponent(require(${componentRequest}), {__mpxBuiltIn: true}, ${JSON.stringify({ componentName, hostPath })})`
 }
 
 // function getLazyPage (componentRequest) {
@@ -48,7 +48,7 @@ function getComponentGetter (component) {
   return `function(){ return ${component} }`
 }
 
-function buildPagesMap ({ localPagesMap, loaderContext, jsonConfig, rnConfig, isProduction }) {
+function buildPagesMap ({ localPagesMap, loaderContext, jsonConfig, rnConfig }) {
   let firstPage = ''
   const pagesMap = {}
   const mpx = loaderContext.getMpx()
@@ -57,12 +57,12 @@ function buildPagesMap ({ localPagesMap, loaderContext, jsonConfig, rnConfig, is
     const pageRequest = stringifyRequest(loaderContext, pageCfg.resource)
     if (pageCfg.async && rnConfig.supportSubpackage) {
       const moduleId = mpx.getModuleId(pageCfg.resource)
-      const getFallback = rnConfig.asyncChunk && rnConfig.asyncChunk.fallback && getComponentGetter(getComponent(stringifyRequest(loaderContext, addQuery(rnConfig.asyncChunk.fallback, { isComponent: true })), 'PageFallback', isProduction))
-      const getLoading = rnConfig.asyncChunk && rnConfig.asyncChunk.loading && getComponentGetter(getComponent(stringifyRequest(loaderContext, addQuery(rnConfig.asyncChunk.loading, { isComponent: true })), 'PageLoading', isProduction))
-      pagesMap[pagePath] = getAsyncSuspense('page', moduleId, pageRequest, 'MpxPage', pageCfg.async, getFallback, getLoading, isProduction)
+      const getFallback = rnConfig.asyncChunk && rnConfig.asyncChunk.fallback && getComponentGetter(getComponent(stringifyRequest(loaderContext, addQuery(rnConfig.asyncChunk.fallback, { isComponent: true })), 'PageFallback'))
+      const getLoading = rnConfig.asyncChunk && rnConfig.asyncChunk.loading && getComponentGetter(getComponent(stringifyRequest(loaderContext, addQuery(rnConfig.asyncChunk.loading, { isComponent: true })), 'PageLoading'))
+      pagesMap[pagePath] = getAsyncSuspense('page', moduleId, pageRequest, pagePath, pageCfg.async, getFallback, { getLoading })
     } else {
       // 为了保持小程序中app->page->component的js执行顺序，所有的page和component都改为require引入
-      pagesMap[pagePath] = getComponentGetter(getComponent(pageRequest, 'MpxPage', isProduction))
+      pagesMap[pagePath] = getComponentGetter(getComponent(pageRequest, 'MpxPage', { pagePath }))
     }
     if (pagePath === jsonConfig.entryPagePath) {
       firstPage = pagePath
@@ -77,9 +77,10 @@ function buildPagesMap ({ localPagesMap, loaderContext, jsonConfig, rnConfig, is
   }
 }
 
-function buildComponentsMap ({ localComponentsMap, builtInComponentsMap, loaderContext, jsonConfig, rnConfig, isProduction }) {
+function buildComponentsMap ({ localComponentsMap, builtInComponentsMap, loaderContext, jsonConfig, rnConfig }) {
   const componentsMap = {}
   const mpx = loaderContext.getMpx()
+  const hostPath = getRelativePath(mpx.projectRoot, loaderContext.resourcePath)
   if (localComponentsMap) {
     Object.keys(localComponentsMap).sort().forEach((componentName) => {
       const componentCfg = localComponentsMap[componentName]
@@ -97,7 +98,7 @@ function buildComponentsMap ({ localComponentsMap, builtInComponentsMap, loaderC
               )
             }
             const placeholderRequest = stringifyRequest(loaderContext, placeholderCfg.resource)
-            getFallback = getComponentGetter(getComponent(placeholderRequest, placeholder, isProduction))
+            getFallback = getComponentGetter(getComponent(placeholderRequest, placeholder, { hostPath }))
           } else {
             loaderContext.emitError(
               new Error(`[json processor][${loaderContext.resource}]: componentPlaceholder ${placeholder} is not built-in component or custom component, please check!`)
@@ -108,9 +109,9 @@ function buildComponentsMap ({ localComponentsMap, builtInComponentsMap, loaderC
             new Error(`[json processor][${loaderContext.resource}]: ${componentName} has no componentPlaceholder, please check!`)
           )
         }
-        componentsMap[componentName] = getAsyncSuspense('component', moduleId, componentRequest, componentName, componentCfg.async, getFallback, undefined, isProduction)
+        componentsMap[componentName] = getAsyncSuspense('component', moduleId, componentRequest, componentName, componentCfg.async, getFallback, { hostPath })
       } else {
-        componentsMap[componentName] = getComponentGetter(getComponent(componentRequest, componentName, isProduction))
+        componentsMap[componentName] = getComponentGetter(getComponent(componentRequest, componentName, { hostPath }))
       }
     })
   }
@@ -118,7 +119,7 @@ function buildComponentsMap ({ localComponentsMap, builtInComponentsMap, loaderC
     Object.keys(builtInComponentsMap).sort().forEach((componentName) => {
       const componentCfg = builtInComponentsMap[componentName]
       const componentRequest = stringifyRequest(loaderContext, componentCfg.resource)
-      componentsMap[componentName] = getComponentGetter(getBuiltInComponent(componentRequest))
+      componentsMap[componentName] = getComponentGetter(getBuiltInComponent(componentRequest, componentName, hostPath))
     })
   }
   return componentsMap
@@ -153,7 +154,7 @@ function buildGlobalParams ({
   genericsInfo,
   hasApp
 }) {
-  const { externalClasses } = loaderContext.getMpx()
+  const { externalClasses, projectRoot } = loaderContext.getMpx()
   let content = ''
   if (ctorType === 'app' || !hasApp) {
     content += 'global.__mpxGenericsMap = global.__mpxGenericsMap || {}\n'
@@ -188,7 +189,7 @@ global.__mpxGenericsMap[genericHash] = componentsMap\n`
   content += `global.currentModuleId = ${JSON.stringify(moduleId)}\n`
   content += `global.currentSrcMode = ${JSON.stringify(srcMode)}\n`
   if (!isProduction) {
-    content += `global.currentResource = ${JSON.stringify(loaderContext.resourcePath)}\n`
+    content += `global.currentResource = ${JSON.stringify(getRelativePath(projectRoot, loaderContext.resourcePath))}\n`
   }
   return content
 }
