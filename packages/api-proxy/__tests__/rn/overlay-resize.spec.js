@@ -54,6 +54,7 @@ const { RouteContext } = require('@mpxjs/webpack-plugin/lib/runtime/components/r
 const { Context: SafeAreaContext } = require('react-native-safe-area-context')
 const portal = require('@mpxjs/webpack-plugin/lib/runtime/components/react/dist/mpx-portal/index')
 const { withTiming } = require('react-native-reanimated')
+const { default: promisify } = require('../../src/common/js/promisify')
 const { showActionSheet } = require('../../src/platform/api/action-sheet/rnActionSheet')
 const { showToast, showLoading, hideToast, hideLoading } = require('../../src/platform/api/toast/rnToast')
 const { showModal } = require('../../src/platform/api/modal/rnModal')
@@ -264,6 +265,30 @@ describe('visible RN overlays resize in place', () => {
     expect(mockRenderers.has(second.key)).toBe(true)
     act(() => hideToast({ noConflict: true }))
     expect(mockRenderers.has(second.key)).toBe(false)
+  })
+
+  it.each([
+    ['hideToast', hideToast, showLoading],
+    ['hideLoading', hideLoading, showToast]
+  ])('completes %s without removing the other overlay when noConflict is set', (name, hide, show) => {
+    const { key } = showAndMount(show, { title: 'Message' })
+    const success = jest.fn()
+    const complete = jest.fn()
+    mockPageId++
+    act(() => hide({ noConflict: true, success, complete }))
+    expect(mockRenderers.has(key)).toBe(true)
+    expect(success).toHaveBeenCalledTimes(1)
+    expect(success).toHaveBeenCalledWith({ errMsg: name + ':ok' })
+    expect(complete).toHaveBeenCalledTimes(1)
+    expect(complete).toHaveBeenCalledWith({ errMsg: name + ':ok' })
+  })
+
+  it('resolves hideLoading with noConflict after hideToast has dismissed the loading', async () => {
+    const api = promisify({ hideLoading })
+    const { key } = showAndMount(showLoading, { title: 'Loading' })
+    act(() => hideToast())
+    expect(mockRenderers.has(key)).toBe(false)
+    await expect(api.hideLoading({ noConflict: true })).resolves.toEqual({ errMsg: 'hideLoading:ok' })
   })
 
   it('keeps the original Toast expiry time after rotation', async () => {

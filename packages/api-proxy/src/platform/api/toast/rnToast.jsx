@@ -146,12 +146,10 @@ function showToast (options = {}) {
 
 function hideToast (options = {}) {
   const { noConflict = false, success, fail, complete } = options
-
-  if (isLoadingShow && noConflict) {
-    return
-  }
   try {
-    removeToast()
+    if (!noConflict || !isLoadingShow) {
+      removeToast()
+    }
     const result = {
       errMsg: 'hideToast:ok'
     }
@@ -188,11 +186,10 @@ function showLoading (options = {}) {
 
 function hideLoading (options = {}) {
   const { noConflict = false, success, fail, complete } = options
-  if (!isLoadingShow && noConflict) {
-    return
-  }
   try {
-    removeToast()
+    if (!noConflict || isLoadingShow) {
+      removeToast()
+    }
     const result = {
       errMsg: 'hideLoading:ok'
     }
