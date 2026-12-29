@@ -8,16 +8,17 @@ async function resolveOutputOptions ({ mode, mpxMode, optimizeSize }) {
     entry: {},
     output: {
       path: path.resolve(__dirname, 'fixtures/global-object'),
-      globalObject: 'globalThis',
-      environment: {
-        globalThis: true
-      }
+      globalObject: 'globalThis'
     },
-    plugins: [new MpxWebpackPlugin({
-      mode: mpxMode,
-      srcMode: 'wx',
-      optimizeSize
-    })]
+    plugins: [
+      // webpack 5.83.1 的配置校验不接受 environment.globalThis，在 Mpx 插件执行前设置初值。
+      compiler => { compiler.options.output.environment.globalThis = true },
+      new MpxWebpackPlugin({
+        mode: mpxMode,
+        srcMode: 'wx',
+        optimizeSize
+      })
+    ]
   })
   const outputOptions = {
     globalObject: compiler.options.output.globalObject,

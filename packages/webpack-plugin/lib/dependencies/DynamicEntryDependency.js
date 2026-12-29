@@ -1,5 +1,4 @@
-const NullDependency = require('webpack/lib/dependencies/NullDependency')
-const makeSerializable = require('webpack/lib/util/makeSerializable')
+const { NullDependency, makeSerializable } = require('../utils/webpack-compat')
 const path = require('path')
 const addQuery = require('../utils/add-query')
 const toPosix = require('../utils/to-posix')

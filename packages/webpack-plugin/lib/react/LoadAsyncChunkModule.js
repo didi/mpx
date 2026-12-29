@@ -1,6 +1,5 @@
-const RuntimeGlobals = require('webpack/lib/RuntimeGlobals')
-const Template = require('webpack/lib/Template')
-const HelperRuntimeModule = require('webpack/lib/runtime/HelperRuntimeModule')
+const { RuntimeGlobals, Template } = require('webpack')
+const { HelperRuntimeModule } = require('../utils/webpack-compat')
 
 class LoadAsyncChunkRuntimeModule extends HelperRuntimeModule {
   constructor () {

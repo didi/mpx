@@ -5,7 +5,14 @@ const parseRequest = require('@mpxjs/webpack-plugin/lib/utils/parse-request')
 const toPosix = require('@mpxjs/webpack-plugin/lib/utils/to-posix')
 const { every, has, map, filter, concat, mapToArr } = require('@mpxjs/webpack-plugin/lib/utils/set')
 const parseAsset = require('./utils/parse-asset')
-const { mkdirp } = require('webpack/lib/util/fs')
+// webpack 5.112 将未公开的文件系统工具从 util/fs 移至 fs/fs。
+let webpackFs
+try {
+  webpackFs = require('webpack/lib/util/fs')
+} catch (err) {
+  if (err.code !== 'MODULE_NOT_FOUND') throw err
+  webpackFs = require('webpack/lib/fs/fs')
+}
 
 class SizeReportPlugin {
   constructor (opts = {}) {
@@ -21,7 +28,7 @@ class SizeReportPlugin {
   apply (compiler) {
     const fs = compiler.outputFileSystem
     const mkdirpPromise = (dir) => new Promise((resolve, reject) => {
-      mkdirp(fs, dir, (err) => {
+      webpackFs.mkdirp(fs, dir, (err) => {
         if (err) return reject(err)
         resolve()
       })
