@@ -1,5 +1,6 @@
 const os = require('node:os')
 const path = require('node:path')
+const vm = require('node:vm')
 const webpack = require('webpack')
 const VirtualModulesPlugin = require('webpack-virtual-modules')
 const MpxWebpackPlugin = require('../../lib')
@@ -34,7 +35,7 @@ function runCompiler (compiler) {
 
 let caseIndex = 0
 
-async function compileRequireAsync ({ source, transSubpackageRules, pluginOptions = {} }) {
+async function compileRequireAsync ({ source, targetSource = 'module.exports = { value: 1 }', output, transSubpackageRules, pluginOptions = {} }) {
   caseIndex += 1
   const virtualRoot = path.join(__dirname, `.virtual-require-async-${caseIndex}`)
   const entryPath = path.join(virtualRoot, 'entry.js')
@@ -45,17 +46,17 @@ async function compileRequireAsync ({ source, transSubpackageRules, pluginOption
     context: virtualRoot,
     target: 'node',
     entry: entryPath,
-    output: {
+    output: Object.assign({
       path: path.join(os.tmpdir(), 'mpx-require-async-test'),
       filename: '[name].js'
-    },
+    }, output),
     optimization: {
       concatenateModules: false
     },
     plugins: [
       new VirtualModulesPlugin({
         [entryPath]: source,
-        [targetPath]: 'module.exports = { value: 1 }'
+        [targetPath]: targetSource
       }),
       new MpxWebpackPlugin({
         mode: 'ios',
@@ -104,6 +105,22 @@ const directAndAsyncSource = `
 `
 
 describe('require.async', () => {
+  it.each([true, false])('preserves CommonJS function exports with arrowFunction=%s', async (arrowFunction) => {
+    const { stats } = await compileRequireAsync({
+      source: directAndAsyncSource,
+      targetSource: 'module.exports = function () { return 42 }',
+      output: { environment: { arrowFunction }, library: { type: 'commonjs2' } },
+      pluginOptions: { mode: 'web' }
+    })
+
+    expect(stats.hasErrors()).toBe(false)
+    const entry = {}
+    vm.runInNewContext(stats.compilation.getAsset('main.js').source.source(), { module: entry })
+    const fn = await entry.exports.asyncModule
+    expect(fn).toBe(entry.exports.direct)
+    expect(fn()).toBe(42)
+  })
+
   it('should remove root query when RN subpackage is transformed to main package', async () => {
     const { stats, entryPath, targetPath } = await compileRequireAsync({
       source: directAndAsyncSource,

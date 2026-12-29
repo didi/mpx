@@ -9,8 +9,7 @@ import { View, StyleSheet, ViewStyle, NativeSyntheticEvent } from 'react-native'
 import { warn } from '@mpxjs/utils'
 import { LabelContext, RadioGroupContext } from './context'
 import useInnerProps, { getCustomEvent, markLabelControlHandled } from './getInnerListeners'
-import useNodesRef, { HandlerRef } from './useNodesRef'
-import { splitProps, splitStyle, useLayout, useTransformStyle, wrapChildren, extendObject, useTextPassThrough } from './utils'
+import { splitStyle, useLayout, useTransformStyle, wrapChildren, extendObject, useTextPassThrough, useNodesRef, HandlerRef } from './utils'
 import Icon from './mpx-icon'
 import Portal from './mpx-portal'
 
@@ -64,9 +63,7 @@ const styles = StyleSheet.create({
 })
 
 const Radio = forwardRef<HandlerRef<View, RadioProps>, RadioProps>(
-  (radioProps, ref): JSX.Element => {
-    const { textProps, innerProps: props = {} } = splitProps(radioProps)
-
+  (props, ref): JSX.Element => {
     const {
       value = '',
       disabled = false,
@@ -125,7 +122,7 @@ const Radio = forwardRef<HandlerRef<View, RadioProps>, RadioProps>(
     } = useTransformStyle(style, { enableVar, parentWidth, parentHeight, defaultStyle: styles.container })
 
     const { textStyle, backgroundStyle, innerStyle = {} } = splitStyle(normalStyle)
-    const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+    const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
 
     if (backgroundStyle) {
       warn('Radio does not support background image-related styles!')

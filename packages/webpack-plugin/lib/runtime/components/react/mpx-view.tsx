@@ -4,16 +4,14 @@
  * ✔ hover-start-time
  * ✔ hover-stay-time
  */
-import { View, NativeSyntheticEvent, ViewProps, ImageStyle, StyleSheet, Image, LayoutChangeEvent } from 'react-native'
+import { View, NativeSyntheticEvent, ViewProps, TextStyle, ImageStyle, StyleSheet, Image, LayoutChangeEvent } from 'react-native'
 import { useRef, useState, useEffect, useMemo, forwardRef, ReactNode, JSX, createElement } from 'react'
 import useInnerProps from './getInnerListeners'
 import Animated from 'react-native-reanimated'
 import useAnimationHooks, { AnimationType } from './animationHooks/index'
 import type { AnimationProp } from './animationHooks/utils'
 import { ExtendedViewStyle } from './types/common'
-import useNodesRef, { HandlerRef } from './useNodesRef'
-import { parseUrl, percentRegExp, splitStyle, splitProps, useTransformStyle, wrapChildren, useLayout, renderImage, extendObject, getImageLoadSize, svgRegExp, useHover, useTextPassThrough, hiddenStyle, isAndroid } from './utils'
-import { TextPassThroughContextValue } from './context'
+import { parseUrl, percentRegExp, splitStyle, useTransformStyle, wrapChildren, useLayout, renderImage, extendObject, getImageLoadSize, svgRegExp, useHover, useTextPassThrough, hiddenStyle, isAndroid, useNodesRef, HandlerRef } from './utils'
 import { error, warn, hasOwn } from '@mpxjs/utils'
 import * as perf from '@mpxjs/perf'
 import LinearGradient from 'react-native-linear-gradient'
@@ -769,7 +767,7 @@ interface WrapChildrenConfig {
   enableBackground?: boolean
   backgroundStyle?: ExtendedViewStyle
   varContext?: Record<string, any>
-  textPassThrough?: TextPassThroughContextValue | null
+  textPassThrough?: TextStyle | null
   innerStyle?: Record<string, any>
   enableFastImage?: boolean
 }
@@ -790,7 +788,7 @@ function wrapWithChildren (props: _ViewProps, { hasVarDec, enableBackground, bac
   ]
 }
 
-const _View = forwardRef<HandlerRef<View, _ViewProps>, _ViewProps>((viewProps, ref): JSX.Element => {
+const _View = forwardRef<HandlerRef<View, _ViewProps>, _ViewProps>((props, ref): JSX.Element => {
   // 性能探针 - total
   let idTotal = -1
   if (__mpx_perf_framework__) idTotal = perf.scopeStart('view:render')
@@ -798,7 +796,6 @@ const _View = forwardRef<HandlerRef<View, _ViewProps>, _ViewProps>((viewProps, r
   // ───── props 阶段 ─────
   let idProps = -1
   if (__mpx_perf_framework__) idProps = perf.scopeStart('view:render:props')
-  const { textProps, innerProps: props = {} } = splitProps(viewProps)
   let {
     style = {},
     'hover-class': hoverClass,
@@ -847,7 +844,7 @@ const _View = forwardRef<HandlerRef<View, _ViewProps>, _ViewProps>((viewProps, r
   })
 
   const { textStyle, backgroundStyle, innerStyle = {} } = splitStyle(normalStyle)
-  const textPassThrough = useTextPassThrough(textStyle, textProps, { enableTextPassThrough })
+  const textPassThrough = useTextPassThrough(textStyle, enableTextPassThrough)
 
   enableBackground = enableBackground || !!backgroundStyle
   const enableBackgroundRef = useRef(enableBackground)

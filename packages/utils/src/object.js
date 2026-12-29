@@ -59,6 +59,32 @@ function shallowEqual (a, b) {
   return true
 }
 
+// 只判断是否有差异，命中即返回，不克隆或收集差异路径。
+function deepDiff (a, b) {
+  if (a === b) return false
+  if (!isObject(a) || !isObject(b)) return true
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return true
+    for (let i = 0; i < a.length; i++) {
+      if (deepDiff(a[i], b[i])) return true
+    }
+    return false
+  }
+  if (isPlainObject(a)) {
+    if (type(b) !== 'Object') return true
+    const keys = Object.keys(a)
+    if (keys.length !== Object.keys(b).length) return true
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i]
+      if (!hasOwn(b, key) || deepDiff(a[key], b[key])) return true
+    }
+    return false
+  }
+  if (a instanceof Date) return type(b) !== 'Date' || +a !== +b
+  if (a instanceof RegExp) return type(b) !== 'RegExp' || '' + a !== '' + b
+  return true
+}
+
 function diffAndCloneA (a, b) {
   let diffData = null
   let curPath = ''
@@ -238,6 +264,7 @@ export {
   extend,
   isPlainObject,
   shallowEqual,
+  deepDiff,
   diffAndCloneA,
   proxy,
   spreadProp,
