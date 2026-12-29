@@ -1,0 +1,19 @@
+packages/api-proxy/__tests__/rn/overlay-resize.spec.js
+  s_e781880aacbe53::t_655153219c8db8 57,270-293
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "16e699bdb73b3b258945c5c78555b2c4a5ff092b",
+  "prompts": {},
+  "sessions": {
+    "s_e781880aacbe53": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0e2-2a75-7df0-bae5-432a283f64c1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "mackwang <mackwang@didiglobal.com>"
+    }
+  }
+}
