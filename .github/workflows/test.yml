@@ -13,7 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: npm i && npm run lint
+      # ESLint 7's compile cache treats .mjs dependencies as CommonJS.
+      - run: npm i && DISABLE_V8_COMPILE_CACHE=1 npm run lint
 
   unit:
     runs-on: ubuntu-latest
