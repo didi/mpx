@@ -618,6 +618,7 @@ this.dynamicStyle = {
 - 文本样式需遵循继承规则。
 - `font-family` 仅支持单值；传入多字体 fallback 时会取首值并去除引号。
 - RN 输出不支持 `@font-face`；编译时会发出专用 warning 并移除该声明。如需使用自定义字体，须先在 RN 宿主环境中安装，再通过 `font-family` 引用。
+- 若目标端缺少对应字体（如 Android 默认无 iOS `PingFangSC-*`）或字体名称不一致，可通过运行时 [`Mpx.config.rnConfig.fontFamilyFallback`](./rn-config-reference.md#布局与基础组件) 配置全局兜底样式映射。
 
 | 属性 | 类型 | 默认值 | 用途 |
 | --- | --- | --- | --- |

@@ -195,6 +195,17 @@ const fontWeightMap: Record<string, boolean> = {
   800: true,
   900: true
 }
+let fontFamilyFallbackStyleMap: Record<string, boolean>
+let warnedFontFamilyFallbackKeys: Set<string>
+if (process.env.NODE_ENV !== 'production') {
+  fontFamilyFallbackStyleMap = extendObject(Object.create(null), {
+    fontFamily: true,
+    fontWeight: true,
+    fontStyle: true,
+    fontSize: true
+  })
+  warnedFontFamilyFallbackKeys = new Set()
+}
 const flexDirectionMap: Record<string, boolean> = {
   row: true,
   'row-reverse': true,
@@ -1489,6 +1500,35 @@ export function resolveTextLineHeightPercentStyle<T extends TextStyle | undefine
   }
 
   return textStyle
+}
+
+export function resolveFontFamilyFallback (textStyle?: Record<string, any>) {
+  const fallbackMap = global.__mpx?.config?.rnConfig?.fontFamilyFallback
+  if (!fallbackMap || typeof textStyle?.fontFamily !== 'string' || !hasOwn(fallbackMap, textStyle.fontFamily)) return
+  const fontFamily = textStyle.fontFamily
+  const fallback = fallbackMap[fontFamily]
+  if (!isObject(fallback) || Array.isArray(fallback)) return
+
+  Object.keys(fallback).forEach((key) => {
+    if (process.env.NODE_ENV !== 'production' && !fontFamilyFallbackStyleMap[key]) {
+      if (!warnedFontFamilyFallbackKeys.has(key)) {
+        warnedFontFamilyFallbackKeys.add(key)
+        warn(`Unsupported style property [${key}] in rnConfig.fontFamilyFallback["${fontFamily}"], ignored.`)
+      }
+      return
+    }
+    const val = (fallback as Record<string, any>)[key]
+    if (key === 'fontFamily') {
+      if (typeof val !== 'string') return
+      if (val) {
+        textStyle.fontFamily = val
+      } else {
+        delete textStyle.fontFamily
+      }
+    } else if (val !== undefined && textStyle[key] == null) {
+      textStyle[key] = key === 'fontWeight' && isNumber(val) ? '' + val : val
+    }
+  })
 }
 
 function estimateLines (height: number, style: TextStyle, allowFontScaling: boolean) {
