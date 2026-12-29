@@ -1,0 +1,21 @@
+docs-vitepress/guide/rn/style.md
+  s_90c3074447098b::t_46d77f459e34c0 1648,1650,1652,1668
+docs-vitepress/guide/rn/component.md
+  s_90c3074447098b::t_0207246c7ffbe8 77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "a0864cebd0d0c7c7e65277c1d7972dc8196a8571",
+  "prompts": {},
+  "sessions": {
+    "s_90c3074447098b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a2b6-6508-7272-b9fd-d899727a89e3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "huajingwen <huajingwen@didiglobal.com>"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+.agents/skills/mpx/references/rn/rn-config-reference.md
+  s_6ddd17b2928991::t_0cc2593d48fedd 119
+packages/core/@types/index.d.ts
+  s_6ddd17b2928991::t_befc2b66f9cfd5 460,462,464
+docs-vitepress/guide/rn/application-api.md
+  s_6ddd17b2928991::t_5bad50219577f4 558,560,563-564
+packages/webpack-plugin/test/runtime/react-native/font-family-fallback.spec.ts
+  s_6ddd17b2928991::t_8a5bf027f1386c 14,16,67-70,230-274
+packages/webpack-plugin/lib/runtime/components/react/mpx-input.tsx
+  s_6ddd17b2928991::t_8999f6e387ffaf 57,216
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d71db30daa883a28533689e96adfffd16f36ec3c",
+  "prompts": {},
+  "sessions": {
+    "s_6ddd17b2928991": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a292-f928-7a31-9fc2-9e0dd06ace18",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Soon Wang <wangshunnn@gmail.com>"
+    }
+  }
+}
