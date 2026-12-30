@@ -327,31 +327,26 @@ module.exports = defineConfig({
 
 #### 错误处理 {#error-handling}
 
-分包下载与执行的超时由宿主 `loadChunkAsync` 实现负责。框架不再启动默认 10 秒的超时计时器，`rnConfig.asyncChunk.timeout` 不生效；错误回调中的 `errType` 来自加载结果，框架不会自行产生超时通知。
+分包下载与执行的超时由宿主 `loadChunkAsync` 实现负责。框架不再启动默认 10 秒的超时计时器，`rnConfig.asyncChunk.timeout` 不生效。
 
-**组件加载失败监听**：微信小程序提供了 wx.onLazyLoadError 的全局 api 来监听异步组件加载失败，这个 api 同样在 Mpx 转 RN 场景下生效；
+同步和异步组件获取失败时，错误信息会显示组件注册名和宿主文件相对项目根目录的路径。页面获取失败时只显示页面路由，不附带宿主路径。
 
+异步页面和组件的加载失败回调都接收 `{ type: 'subpackage', subpackage: string[], errMsg: string }`。`subpackage` 是分包名数组。判断超时时使用 `errMsg.startsWith('loadSubpackage: timeout')`。例如，页面和组件模块都导出普通对象时，`errMsg` 分别如下。
 
-
-```js
-mpx.onLazyLoadError((error) => {
-  console.error('异步组件加载失败:', error)
-})
+```text
+loadSubpackage: fail. Failed to load page [order/pages/detail] from subpackage [order]. TypeError (fail): getComponent: Invalid React component type, received Object.
+loadSubpackage: fail. Failed to load component [card] in host [components/list.mpx] from subpackage [order]. TypeError (fail): getComponent: Invalid React component type, received Object.
 ```
 
-**页面加载失败监听**：微信小程序未提供相关的监听异常的 api，Mpx 转 RN 提供了一个额外的全局监听函数
-
+组件通过 `mpx.onLazyLoadError` 注册监听，页面通过 RN 专属的 `mpx.config.rnConfig.onLazyLoadPageError` 注册监听。两者可以共用一个处理函数。
 
 ```js
-// RN 环境特有
-mpx.config.rnConfig.onLazyLoadPageError = (error) => {
-  console.error('异步页面加载失败:', {
-    subpackage: error.subpackage,           // 分包名
-    errType: error.errType,                 // 'timeout' | 'fail'
-    errMsg: error.errMsg,                   // 错误信息
-    mpxFileResource: error.mpxFileResource  // 非生产环境下的文件路径
-  })
+function handleLazyLoadError({ type, subpackage, errMsg }) {
+  console.error(type, subpackage, errMsg)
 }
+
+mpx.onLazyLoadError(handleLazyLoadError)
+mpx.config.rnConfig.onLazyLoadPageError = handleLazyLoadError
 ```
 
 #### 自定义兜底页面 {#custom-fallback-page}
@@ -565,7 +560,7 @@ mpx.config.rnConfig.getBottomVirtualHeight = () => {
 | `fontSize` | 使用数值，如 `16`。兜底配置不会换算单位或百分比。 |
 
 - 除 `fontFamily` 外，兜底属性只补充缺失值，不覆盖本地声明、继承样式和组件默认值。
-- TypeScript 将兜底样式限制为表中的四个属性。开发环境命中字体时，Mpx 过滤表外属性，并按属性名最多告警一次。生产环境跳过过滤和告警，表外属性可能被合并到节点样式中。行高、字间距等排版样式请在节点或祖先上设置。
+- 表中的四个属性均可选。Mpx 在所有环境中都会忽略表外属性，仅在开发环境对每个不支持的属性名最多报错一次。行高、字间距等排版样式请在节点或祖先上设置。
 - 兜底样式仅用于当前节点渲染。兜底字号参与当前节点的相对行高计算，例如字号为 `24` 时，`150%` 的行高为 `36`。Mpx 不会将兜底样式透传给子节点，也不会将兜底字号作为子节点计算百分比字号的基准。
 
 > 嵌套 `<text>` 仍可能受 RN 原生文本继承影响。移除 `fontFamily` 后，文本可能使用系统默认字体或继承外层字体。如需强制使用系统字体，请显式指定目标端系统字体名。如需明确恢复常规字重，请为对应字体配置 `fontWeight: 'normal'`。

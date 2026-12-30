@@ -155,10 +155,10 @@ describe('fontFamilyFallback', () => {
     expect(getFontFamily).not.toHaveBeenCalled()
   })
 
-  test.each(['development', 'production'])('only filters and warns about unsupported keys outside production (%s)', (env) => {
-    const warnHandler = jest.fn()
+  test.each(['development', 'production'])('filters unsupported keys in all environments and reports errors only outside production (%s)', (env) => {
+    const errorHandler = jest.fn()
     jest.replaceProperty(process.env, 'NODE_ENV', env)
-    jest.replaceProperty((global as any).__mpx, 'config', { warnHandler })
+    jest.replaceProperty((global as any).__mpx, 'config', { errorHandler })
     const fallback = { position: 'fixed', constructor: 'invalid', fontWeight: 'medium' }
     setFallbackConfig({ A: fallback, B: fallback, Unused: { padding: 8 } })
     jest.isolateModules(() => {
@@ -167,12 +167,10 @@ describe('fontFamilyFallback', () => {
       ;['A', 'A', 'B'].forEach(fontFamily => {
         const style = { fontFamily }
         resolveFontFamilyFallback(style)
-        expect(style).toStrictEqual(env === 'production'
-          ? { fontFamily, fontWeight: 'medium', position: 'fixed' }
-          : { fontFamily, fontWeight: 'medium' })
+        expect(style).toStrictEqual({ fontFamily, fontWeight: 'medium' })
       })
     })
-    expect(warnHandler.mock.calls.map(([msg]) => msg)).toEqual(env === 'production'
+    expect(errorHandler.mock.calls.map(([msg]) => msg)).toEqual(env === 'production'
       ? []
       : [
           expect.stringContaining('[position] in rnConfig.fontFamilyFallback["A"]'),

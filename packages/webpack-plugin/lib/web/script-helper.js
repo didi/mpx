@@ -5,6 +5,7 @@ const tabBarContainerPath = normalize.lib('runtime/components/web/mpx-tab-bar-co
 const tabBarPath = normalize.lib('runtime/components/web/mpx-tab-bar.vue')
 const addQuery = require('../utils/add-query')
 const parseRequest = require('../utils/parse-request')
+const getRelativePath = require('../utils/get-relative-path')
 const shallowStringify = require('../utils/shallow-stringify')
 
 function stringifyRequest (loaderContext, request) {
@@ -187,7 +188,7 @@ function buildGlobalParams ({
     content += `  global.currentSrcMode = ${JSON.stringify(srcMode)}\n`
     content += `  global.currentInject = ${JSON.stringify({ moduleId })}\n`
     if (!isProduction) {
-      content += `  global.currentResource = ${JSON.stringify(loaderContext.resourcePath)}\n`
+      content += `  global.currentResource = ${JSON.stringify(getRelativePath(loaderContext.getMpx().projectRoot, loaderContext.resourcePath))}\n`
     }
   }
   return content

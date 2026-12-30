@@ -7,6 +7,7 @@ const templateCompiler = require('../template-compiler/compiler')
 const { genTemplate } = require('../template-compiler/gen-node-react')
 const bindThis = require('../template-compiler/bind-this')
 const isUrlRequestBase = require('../utils/is-url-request')
+const getRelativePath = require('../utils/get-relative-path')
 
 module.exports = function (content) {
   const loaderContext = this
@@ -85,9 +86,10 @@ module.exports = function (content) {
 
   const builtInPaths = meta.builtInComponentsMap || {}
   const builtInComponents = []
+  const hostPath = getRelativePath(projectRoot, resourcePath)
   Object.keys(builtInPaths).forEach((componentName) => {
     const componentRequest = loaderUtils.stringifyRequest(loaderContext, addQuery(builtInPaths[componentName], { isComponent: true }))
-    builtInComponents.push(`"${componentName}": function () { return getBuiltInBaseComponent(require(${componentRequest}), { __mpxBuiltIn: true }) }`)
+    builtInComponents.push(`"${componentName}": function () { return getBuiltInBaseComponent(require(${componentRequest}), { __mpxBuiltIn: true }, ${JSON.stringify({ componentName, hostPath })}) }`)
   })
 
   // Generate local templates

@@ -1,6 +1,5 @@
-import { useState, ComponentType, useEffect, useCallback, useRef, ReactNode, createElement } from 'react'
+import { useState, ComponentType, useEffect, useCallback, useRef, createElement } from 'react'
 import { View, Image, StyleSheet, Text, TouchableOpacity } from 'react-native'
-import { isValidReactComponent } from '@mpxjs/utils'
 import { AnyFunc } from './types/common'
 
 const asyncChunkMap = new Map()
@@ -101,22 +100,24 @@ const DefaultLoading = () => {
 
 interface AsyncSuspenseProps {
   type: 'component' | 'page'
+  targetName: string
+  hostPath?: string
   chunkName: string
   moduleId: string
-  mpxFileResource?: string
   innerProps: any,
   getLoading?: () => ComponentType<unknown>
   getFallback?: () => ComponentType<unknown>
-  getChildren: () => Promise<ReactNode>
+  getChildren: () => Promise<ComponentType<any> | string>
 }
 
 type ComponentStauts = 'pending' | 'error' | 'loaded'
 
 const AsyncSuspense: React.FC<AsyncSuspenseProps> = ({
   type,
+  targetName,
+  hostPath,
   chunkName,
   moduleId,
-  mpxFileResource,
   innerProps,
   getLoading,
   getFallback,
@@ -124,7 +125,7 @@ const AsyncSuspense: React.FC<AsyncSuspenseProps> = ({
 }) => {
   const [status, setStatus] = useState<ComponentStauts>('pending')
   const chunkLoaded = asyncChunkMap.has(moduleId)
-  const loadChunkPromise = useRef<null | Promise<ReactNode>>(null)
+  const loadChunkPromise = useRef<null | ReturnType<typeof getChildren>>(null)
 
   const reloadPage = useCallback(() => {
     setStatus('pending')
@@ -135,34 +136,26 @@ const AsyncSuspense: React.FC<AsyncSuspenseProps> = ({
     if (!chunkLoaded && status === 'pending') {
       if (loadChunkPromise.current) {
         loadChunkPromise
-          .current.then((res: ReactNode) => {
+          .current.then((res) => {
             if (cancelled) return
-            if (!isValidReactComponent(res)) {
-              throw new Error(`Async chunk returned an invalid component type${mpxFileResource ? ` at [${mpxFileResource}]` : ''}`)
-            }
             asyncChunkMap.set(moduleId, res)
             setStatus('loaded')
           })
           .catch((e) => {
             if (cancelled) return
+            const errType = e?.type === 'timeout' ? 'timeout' : 'fail'
+            const host = hostPath ? ` in host [${hostPath}]` : ''
+            const reason = e?.message || (typeof e === 'string' ? e : errType)
+            const loadError = {
+              type: 'subpackage',
+              subpackage: [chunkName],
+              errMsg: `loadSubpackage: ${errType}. Failed to load ${type} [${targetName}]${host} from subpackage [${chunkName}]. ${e?.name || 'Error'} (${errType}): ${reason}`
+            }
             if (type === 'component') {
-              global.__mpxAppCbs.lazyLoad.forEach((cb: AnyFunc) => {
-                // eslint-disable-next-line node/no-callback-literal
-                cb({
-                  type: 'subpackage',
-                  subpackage: [chunkName],
-                  errMsg: `loadSubpackage: ${e.type || e.message}`,
-                  mpxFileResource
-                })
-              })
+              global.__mpxAppCbs.lazyLoad.forEach((cb: AnyFunc) => cb(loadError))
             }
             if (type === 'page' && typeof mpxGlobal.__mpx.config?.rnConfig?.onLazyLoadPageError === 'function') {
-              mpxGlobal.__mpx.config.rnConfig.onLazyLoadPageError({
-                subpackage: chunkName,
-                errType: e.type,
-                errMsg: e.message,
-                mpxFileResource
-              })
+              mpxGlobal.__mpx.config.rnConfig.onLazyLoadPageError(loadError)
             }
             loadChunkPromise.current = null
             setStatus('error')

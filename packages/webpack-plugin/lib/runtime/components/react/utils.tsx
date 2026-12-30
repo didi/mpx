@@ -195,16 +195,15 @@ const fontWeightMap: Record<string, boolean> = {
   800: true,
   900: true
 }
-let fontFamilyFallbackStyleMap: Record<string, boolean>
-let warnedFontFamilyFallbackKeys: Set<string>
+const fontFamilyFallbackStyleMap: Record<string, boolean> = {
+  fontFamily: true,
+  fontWeight: true,
+  fontStyle: true,
+  fontSize: true
+}
+let reportedFontFamilyFallbackKeys: Set<string>
 if (process.env.NODE_ENV !== 'production') {
-  fontFamilyFallbackStyleMap = extendObject(Object.create(null), {
-    fontFamily: true,
-    fontWeight: true,
-    fontStyle: true,
-    fontSize: true
-  })
-  warnedFontFamilyFallbackKeys = new Set()
+  reportedFontFamilyFallbackKeys = new Set()
 }
 const flexDirectionMap: Record<string, boolean> = {
   row: true,
@@ -1510,10 +1509,10 @@ export function resolveFontFamilyFallback (textStyle?: Record<string, any>) {
   if (!isObject(fallback) || Array.isArray(fallback)) return
 
   Object.keys(fallback).forEach((key) => {
-    if (process.env.NODE_ENV !== 'production' && !fontFamilyFallbackStyleMap[key]) {
-      if (!warnedFontFamilyFallbackKeys.has(key)) {
-        warnedFontFamilyFallbackKeys.add(key)
-        warn(`Unsupported style property [${key}] in rnConfig.fontFamilyFallback["${fontFamily}"], ignored.`)
+    if (!hasOwn(fontFamilyFallbackStyleMap, key)) {
+      if (process.env.NODE_ENV !== 'production' && !reportedFontFamilyFallbackKeys.has(key)) {
+        reportedFontFamilyFallbackKeys.add(key)
+        error(`Unsupported style property [${key}] in rnConfig.fontFamilyFallback["${fontFamily}"], ignored.`)
       }
       return
     }
