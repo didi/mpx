@@ -143,6 +143,22 @@ describe('RN interaction APIs before page creation', () => {
     expect(texts(second)).toEqual([])
   })
 
+  it.each([
+    ['hideToast', hideToast, showLoading],
+    ['hideLoading', hideLoading, showToast]
+  ])('completes %s without removing the other overlay when noConflict is set', (name, hide, show) => {
+    const page = mountPage()
+    const success = jest.fn()
+    const complete = jest.fn()
+    act(() => show({ title: 'Message' }))
+    act(() => hide({ noConflict: true, success, complete }))
+    expect(texts(page)).toEqual(['Message'])
+    expect(success).toHaveBeenCalledTimes(1)
+    expect(success).toHaveBeenCalledWith({ errMsg: name + ':ok' })
+    expect(complete).toHaveBeenCalledTimes(1)
+    expect(complete).toHaveBeenCalledWith({ errMsg: name + ':ok' })
+  })
+
   it('cancels loading before the first page exists', () => {
     showLoading({ title: 'Cancelled' })
     hideLoading()

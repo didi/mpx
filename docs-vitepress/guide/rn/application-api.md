@@ -327,29 +327,26 @@ module.exports = defineConfig({
 
 #### 错误处理 {#error-handling}
 
-分包下载与执行的超时由宿主 `loadChunkAsync` 实现负责。框架不再启动默认 10 秒的超时计时器，`rnConfig.asyncChunk.timeout` 不生效；错误回调中的 `errType` 来自加载结果，框架不会自行产生超时通知。
+分包下载与执行的超时由宿主 `loadChunkAsync` 实现负责。框架不再启动默认 10 秒的超时计时器，`rnConfig.asyncChunk.timeout` 不生效。
 
-**组件加载失败监听**：微信小程序提供了 wx.onLazyLoadError 的全局 api 来监听异步组件加载失败，这个 api 同样在 Mpx 转 RN 场景下生效；
+同步和异步组件获取失败时，错误信息会显示组件注册名和宿主文件相对项目根目录的路径。页面获取失败时只显示页面路由，不附带宿主路径。
 
+异步页面和组件的加载失败回调都接收 `{ type: 'subpackage', subpackage: string[], errMsg: string }`。`subpackage` 是分包名数组。判断超时时使用 `errMsg.startsWith('loadSubpackage: timeout')`。例如，页面和组件模块都导出普通对象时，`errMsg` 分别如下。
 
-
-```js
-mpx.onLazyLoadError((error) => {
-  console.error('异步组件加载失败:', error)
-})
+```text
+loadSubpackage: fail. Failed to load page [order/pages/detail] from subpackage [order]. TypeError (fail): getComponent: Invalid React component type, received Object.
+loadSubpackage: fail. Failed to load component [card] in host [components/list.mpx] from subpackage [order]. TypeError (fail): getComponent: Invalid React component type, received Object.
 ```
 
-**页面加载失败监听**：微信小程序未提供相关的监听异常的 api，Mpx 转 RN 提供了一个额外的全局监听函数
-
+组件通过 `mpx.onLazyLoadError` 注册监听，页面通过 RN 专属的 `mpx.config.rnConfig.onLazyLoadPageError` 注册监听。两者可以共用一个处理函数。
 
 ```js
-// RN 环境特有
-mpx.config.rnConfig.onLazyLoadPageError = (error) => {
-  console.error('异步页面加载失败:', {
-    subpackage: error.subpackage, // 分包名
-    errType: error.errType        // 'timeout' | 'fail'
-  })
+function handleLazyLoadError({ type, subpackage, errMsg }) {
+  console.error(type, subpackage, errMsg)
 }
+
+mpx.onLazyLoadError(handleLazyLoadError)
+mpx.config.rnConfig.onLazyLoadPageError = handleLazyLoadError
 ```
 
 #### 自定义兜底页面 {#custom-fallback-page}
@@ -544,5 +541,41 @@ mpx.config.rnConfig.getBottomVirtualHeight = () => {
   const screenDimensions = ReactNative.Dimensions.get('screen')
   const windowDimensions = ReactNative.Dimensions.get('window')
   return Math.max(initialWindowMetrics?.insets?.bottom || 0 , (screenDimensions.height - windowDimensions.height - ReactNative.StatusBar.currentHeight) || 0, 0)
+}
+```
+
+### 字体兜底样式映射 {#font-family-fallback}
+
+#### mpx.config.rnConfig.fontFamilyFallback
+
+可为 RN 的 `text`（含容器内自动包裹的裸文本）、`input` 和 `textarea` 配置全局字体兜底样式，解决部分字体（如 iOS 字体 PostScript 名）在 Android / HarmonyOS 等端不生效或跨端字体名不一致的问题。
+
+配置表以字体名为键，仅支持下表中的四个属性，取值遵循 RN 的 `TextStyle`。Mpx 按节点最终合并后的 `fontFamily` 精确匹配配置表的自有键。使用 `<text is-simple>` 或 `<view is-simple>` 时，行内样式请直接写不带引号的单个字体名，例如 `style="font-family: PingFangSC-Semibold"`。
+
+| 属性 | 兜底值 |
+| --- | --- |
+| `fontFamily` | 非空字符串替换原字体名，空字符串 `''` 移除该属性。省略或传入非字符串时保留原字体名。 |
+| `fontWeight` | 例如 `'normal'`、`'bold'` 或 `600`。数字会转为字符串。 |
+| `fontStyle` | `'normal'` 或 `'italic'`。 |
+| `fontSize` | 使用数值，如 `16`。兜底配置不会换算单位或百分比。 |
+
+- 除 `fontFamily` 外，兜底属性只补充缺失值，不覆盖本地声明、继承样式和组件默认值。
+- 表中的四个属性均可选。Mpx 在所有环境中都会忽略表外属性，仅在开发环境对每个不支持的属性名最多报错一次。行高、字间距等排版样式请在节点或祖先上设置。
+- 兜底样式仅用于当前节点渲染。兜底字号参与当前节点的相对行高计算，例如字号为 `24` 时，`150%` 的行高为 `36`。Mpx 不会将兜底样式透传给子节点，也不会将兜底字号作为子节点计算百分比字号的基准。
+
+> 嵌套 `<text>` 仍可能受 RN 原生文本继承影响。移除 `fontFamily` 后，文本可能使用系统默认字体或继承外层字体。如需强制使用系统字体，请显式指定目标端系统字体名。如需明确恢复常规字重，请为对应字体配置 `fontWeight: 'normal'`。
+
+```js
+import mpx from '@mpxjs/core'
+
+if (__mpx_mode__ === 'android') {
+  mpx.config.rnConfig.fontFamilyFallback = {
+    // Android 默认缺少 PingFangSC 系列字体时，用 bold / normal 兜底字重
+    'PingFangSC-Semibold': { fontWeight: 'bold' },
+    // 嵌套 <text> 场景显式兜底 normal，避免子级继承父级加粗字重
+    'PingFangSC-Regular': { fontWeight: 'normal' },
+    // 跨端字体别名映射（替换为宿主实际安装的字体名）
+    'DINAlternate-Bold': { fontFamily: 'din_alternate_bold', fontWeight: 'bold' }
+  }
 }
 ```

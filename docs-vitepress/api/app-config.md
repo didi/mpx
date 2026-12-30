@@ -132,7 +132,7 @@ mpx.config.forceFlushSync = true
 ```js
 mpx.config.errorHandler = function (errmsg, location, error) {
   // errmsg: 框架内部运行报错的报错归类信息，例如当执行一个watch方法报错时，会是 "Unhandled error occurs during execution of watch callback!"
-  // location: 具体报错的代码路径，可选项，不一定存在。在 production 模式下会变为页面/组件的 hash id
+  // location: 可选的错误来源，例如 pages/detail.mpx
   // error: 具体的错误堆栈，可选项，不一定存在
   // handle error
 }
@@ -146,7 +146,9 @@ Mpx 框架运行时报错捕获感知处理函数。
 
 若自定义 `errorHandler` 或 `warnHandler` 同步抛出异常，Mpx 在开发和生产环境中均通过 `console.error` 记录该异常，随后返回。
 
-**注意**：在 production 模式下，`location` 参数会变为页面/组件的 hash id。如需查找 hash id 与实际文件路径（resourcePath）的对应关系，可以通过以下方式：
+开发环境下，`errorHandler`、`warnHandler` 和函数形式的 `ignoreWarning` 收到的页面或组件文件路径相对于 [`projectRoot`](./compile.md#projectroot)，统一使用 `/` 分隔。例如，`projectRoot` 指向项目的 `src` 目录时，`src/pages/detail.mpx` 对应的 `location` 为 `pages/detail.mpx`。
+
+在 production 模式下，`location` 参数会变为页面/组件的 hash id。如需查找 hash id 与实际文件路径（resourcePath）的对应关系，可以通过以下方式：
 
 1. 在构建配置中开启 `generateBuildMap` 选项
 2. 构建完成后，在输出目录中查看生成的 `outputMap.json` 文件

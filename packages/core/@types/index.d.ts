@@ -8,7 +8,7 @@
 /// <reference path="./node.d.ts" />
 
 import type { GetComputedType } from '@mpxjs/store'
-import type { ScaledSize } from 'react-native'
+import type { ScaledSize, TextStyle } from 'react-native'
 import type { ComponentType } from 'react'
 export * from '@mpxjs/store'
 
@@ -390,6 +390,8 @@ export interface WebConfig {
   webviewConfig?: WebviewConfig
 }
 
+type FontFamilyFallbackStyle = Partial<Pick<TextStyle, 'fontFamily' | 'fontWeight' | 'fontStyle' | 'fontSize'>>
+
 /**
  * 输出为 ReactNative 时使用的特殊配置，用于与容器进行功能桥接
  */
@@ -457,6 +459,18 @@ export interface RnConfig {
   allowFontScaling?: boolean
 
   /**
+   * RN `text`（含容器内自动包裹的裸文本）、`input` 和 `textarea` 的字体兜底样式映射表，用于处理目标端缺少字体或跨端字体名不一致的情况。
+   *
+   * 按节点最终合并后的 `fontFamily` 精确匹配映射表的自有键，仅支持 RN `TextStyle` 的 `fontFamily`、`fontWeight`、`fontStyle` 和 `fontSize`。
+   * - 所有环境均忽略其他属性，仅在开发环境对每个不支持的属性名最多报错一次。
+   * - 非空字符串 `fontFamily` 替换原字体名，空字符串 `''` 删除该属性。未提供或传入 `undefined` 等非字符串值时保留原值。
+   * - 其余属性只补充缺失值，不覆盖本地声明、继承样式和组件默认值。数值型 `fontWeight` 自动转为字符串。
+   * - Mpx 不向子节点透传兜底样式，兜底字号也不作为子节点百分比字号的计算基准。
+   * - 嵌套 `<text>` 仍可能受 RN 原生继承影响。删除字体名后可能继承外层字体或使用系统默认字体。如需恢复常规字重，请为对应字体配置 `fontWeight: 'normal'`。
+   */
+  fontFamilyFallback?: Record<string, FontFamilyFallbackStyle>
+
+  /**
    * 控制首页回退按钮是否展示，并监听点击事件。
    *
    * 如果绑定该函数，则首页显示返回按钮，点击后调用该函数作为回调。
@@ -490,13 +504,12 @@ export interface RnConfig {
   onPickerVibrate?: () => void
 
   /**
-   * 分包页面加载失败时触发
-   * @param subpackage 失败分包名
-   * @param errType 失败类型
+   * 分包页面加载失败时触发，回调参数与 onLazyLoadError 一致
    */
   onLazyLoadPageError?: (error: {
-    subpackage: string
-    errType: 'timeout' | 'fail'
+    type: 'subpackage'
+    subpackage: string[]
+    errMsg: string
   }) => void
 
   /**

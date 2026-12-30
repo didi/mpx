@@ -1,6 +1,31 @@
-import { parseQuery, parseUrlQuery } from '../src/url'
+import { parseQuery, parseUrl, parseUrlQuery } from '../src/url'
 
 describe('url utils', () => {
+  test('parseUrl separates the URL components and preserves double slashes in the path', () => {
+    const url = 'https://didi.com:8080/api//list?id=1#top'
+    expect(parseUrl(url)).toEqual({
+      fullUrl: url,
+      baseUrl: 'https://didi.com:8080/api//list',
+      protocol: 'https:',
+      hostname: 'didi.com',
+      port: '8080',
+      host: 'didi.com:8080',
+      path: '/api//list',
+      search: '?id=1',
+      hash: '#top'
+    })
+  })
+
+  test.each([
+    ['/api//list', '', '', '/api//list'],
+    ['/proxy/https://didi.com/list', '', '', '/proxy/https://didi.com/list'],
+    ['didi.com/api//list', '', 'didi.com', '/api//list'],
+    ['//didi.com/api//list', '', 'didi.com', '/api//list'],
+    ['git+ssh://didi.com', 'git+ssh:', 'didi.com', '']
+  ])('parseUrl only recognizes a protocol or // prefix at the start of %s', (url, protocol, host, path) => {
+    expect(parseUrl(url)).toMatchObject({ protocol, host, path })
+  })
+
   test('parseUrlQuery keeps raw json query value when noDecode is true', () => {
     const data = {
       a: 1,
