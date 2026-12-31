@@ -107,7 +107,7 @@ describe('RN styleHelperMixin dimensions', () => {
   it.each(['custom-class', 'theme-class'])('uses standalone initialization for %s styles', className => {
     const { buildGlobalParams } = require('../../../webpack-plugin/lib/react/script-helper')
     delete global.__externalClasses
-    const runtime = { currentInject: {} }
+    const runtime = { _i: {} }
     const content = buildGlobalParams({
       moduleId: 'standalone',
       srcMode: 'wx',

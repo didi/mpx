@@ -54,8 +54,8 @@ export default function createApp (options) {
   defaultOptions.onUnhandledRejection && global.__mpxAppCbs.rejection.push(defaultOptions.onUnhandledRejection.bind(appInstance))
   defaultOptions.onAppInit && defaultOptions.onAppInit()
 
-  const pagesMap = currentInject.pagesMap || {}
-  const firstPage = currentInject.firstPage
+  const pagesMap = currentInject.pm || {}
+  const firstPage = currentInject.fp
   const Stack = createNativeStackNavigator()
   const pageScreens = Object.entries(pagesMap).map(([key, item]) => {
     const pageConfig = global.__mpxPageConfigsMap[key]
@@ -71,7 +71,7 @@ export default function createApp (options) {
       getComponent
     })
   })
-  global.__mpxOptionsMap = global.__mpxOptionsMap || {}
+  global._om = global._om || {}
   const onStateChange = (state) => {
     Mpx.config.rnConfig.onStateChange?.(state)
     if (global.__navigationHelper.lastSuccessCallback) {
@@ -146,7 +146,7 @@ export default function createApp (options) {
   }
 
   global.__mpxAppLaunched = false
-  global.__mpxOptionsMap[currentInject.moduleId] = memo((props) => {
+  global._om[currentInject.id] = memo((props) => {
     const firstRef = useRef(true)
     const pageNotFoundRef = useRef(null)
     const initialRouteRef = useRef({

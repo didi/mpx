@@ -43,8 +43,8 @@ it('connects RN render hooks to initial, reactive and parent renders', async () 
       }
     }, 'component', true),
     currentInject: {
-      componentsMap: {},
-      render (h) { return h('debug-view', null, String(this.count)) }
+      cm: {},
+      r (h) { return h('debug-view', null, String(this.count)) }
     }
   })
   let renderer

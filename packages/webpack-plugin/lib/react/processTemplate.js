@@ -58,8 +58,8 @@ module.exports = function (template, {
   let genericsInfo
   let output = '/* template */\n'
 
-  output += `global.currentInject = {
-  moduleId: ${JSON.stringify(moduleId)}
+  output += `global._i = {
+  id: ${JSON.stringify(moduleId)}
 };\n`
 
   if (template) {
@@ -191,7 +191,7 @@ function getTemplate(name) {
       if (rawCode) {
         const transformedCode = transformCode(rawCode, ignoreMap, error)
         if (transformedCode) {
-          output += `global.currentInject.render = function (createElement, getComponent) {
+          output += `global._i.r = function (createElement, getComponent) {
   return ${transformedCode}
 };
 `
@@ -199,18 +199,18 @@ function getTemplate(name) {
       }
 
       if (meta.computed) {
-        output += bindThis.transform(`global.currentInject.injectComputed = {${meta.computed.join(',')}};`).code + '\n'
+        output += bindThis.transform(`global._i.c = {${meta.computed.join(',')}};`).code + '\n'
       }
 
       if (meta.refs) {
-        output += `global.currentInject.getRefsData = function () {return ${JSON.stringify(meta.refs)};};\n`
+        output += `global._i.rd = function () {return ${JSON.stringify(meta.refs)};};\n`
       }
 
       if (meta.options) {
-        output += `global.currentInject.injectOptions = ${JSON.stringify(meta.options)};\n`
+        output += `global._i.o = ${JSON.stringify(meta.options)};\n`
       }
       if (!isEmptyObject(componentGenerics)) {
-        output += 'global.currentInject.injectProperties = {\n'
+        output += 'global._i.pr = {\n'
         output += '  generichash: String,\n'
 
         Object.keys(componentGenerics).forEach(genericName => {
