@@ -1,7 +1,53 @@
-const bindThis = require('../../../lib/template-compiler/bind-this').transform
+const { transform: bindThis, transformSimple } = require('../../../lib/template-compiler/bind-this')
 const { trimBlankRow } = require('../../../lib/utils/string')
+const { renderHelperDefs } = require('../../../../core/src/platform/builtInMixins/renderHelperMixin')
+
+function collectRenderData (input, data) {
+  const { code } = bindThis(input, {
+    needCollect: true,
+    renderReduce: true,
+    ignoreMap: { _i: true, tools: true }
+  })
+  const { _i, _c, _sc } = renderHelperDefs
+  const renderData = {}
+  const target = Object.assign({ __mpxProxy: { renderData } }, data)
+  // eslint-disable-next-line no-new-func
+  const render = new Function('_i', '_c', '_sc', 'tools', code)
+  render.call(target, _i.bind(target), _c.bind(target), _sc.bind(target), Math)
+  return renderData
+}
 
 describe('render function simplify should correct', function () {
+  it('keeps dependencies skipped by else-if tests', function () {
+    const input = 'if (ok) { user.name } else if (user) {} else if (title) {} title;'
+    const data = { ok: true, user: { name: 'Amy' }, title: 'hello' }
+    expect(collectRenderData(input, data)).toEqual({ ok: true, 'user.name': 'Amy', title: 'hello' })
+  })
+
+  it('keeps unconditional reads after short-circuited expressions', function () {
+    const data = { a: 1, b: 2 }
+    expect(collectRenderData('true || a; false && b; a; b;', data)).toEqual(data)
+  })
+
+  it('keeps dynamic callees when arguments are duplicated or local', function () {
+    const input = 'price; tools[format](price); _i(list, function (item) { tools[mode](item) });'
+    const data = { price: -1, format: 'abs', list: [1], mode: 'floor' }
+    expect(collectRenderData(input, data)).toEqual(data)
+  })
+
+  it('collects the parent for literal keys unsupported by getByPath', function () {
+    const input = 'flags[true] ? yes : no; values[null]; prices[1.5];'
+    const data = { flags: { true: true }, yes: 1, values: { null: 2 }, prices: { 1.5: 3 } }
+    expect(collectRenderData(input, data)).toEqual(data)
+    expect(transformSimple(input, {}).code).toBe('_sc("flags");\n_sc("yes");\n_sc("no");\n_sc("values");\n_sc("prices");')
+  })
+
+  it('collects propKeys before removing redundant prop expressions', function () {
+    const result = bindThis('user; this._p(user.name);', { needCollect: true, renderReduce: true })
+    expect(result.code).toBe('_sc("user");')
+    expect(result.propKeys).toEqual(['user'])
+  })
+
   it('should normal delete is correct', function () {
     const input = `
       global.currentInject.render = function (_i, _c, _r, _sc) {

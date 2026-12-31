@@ -40,15 +40,12 @@ function getCollectPath (path) {
 
   while (current.isMemberExpression() && last.parentKey !== 'property') {
     if (current.node.computed) {
-      if (t.isLiteral(current.node.property)) {
-        if (t.isStringLiteral(current.node.property)) {
-          if (dangerousKeyMap[current.node.property.value] || !isValidIdentifierStr(current.node.property.value)) {
-            break
-          }
-          keyPath += `.${current.node.property.value}`
-        } else {
-          keyPath += `[${current.node.property.value}]`
-        }
+      const { property } = current.node
+      if (t.isStringLiteral(property)) {
+        if (dangerousKeyMap[property.value] || !isValidIdentifierStr(property.value)) break
+        keyPath += `.${property.value}`
+      } else if (t.isNumericLiteral(property) && Number.isSafeInteger(property.value) && property.value >= 0) {
+        keyPath += `[${property.value}]`
       } else {
         break
       }
@@ -68,6 +65,19 @@ function getCollectPath (path) {
   }
 }
 
+function isStaticLiteral (node) {
+  return t.isLiteral(node) && !t.isTemplateLiteral(node)
+}
+
+// 模板中的 WXS 调用只需检查访问路径是否静态，避免删除 tools[format](a) 时丢失 format 依赖
+function isStaticCallee (node) {
+  while (t.isMemberExpression(node)) {
+    if (node.computed && !isStaticLiteral(node.property)) return false
+    node = node.object
+  }
+  return t.isIdentifier(node) || t.isThisExpression(node)
+}
+
 function checkDelAndGetPath (path) {
   let current = path
   let delPath = path
@@ -81,12 +91,11 @@ function checkDelAndGetPath (path) {
     if (t.isUnaryExpression(current.parent) && current.key === 'argument') {
       delPath = current.parentPath
     } else if (t.isCallExpression(current.parent)) {
-      const args = current.parent.arguments || []
+      const { callee, arguments: args } = current.parent
+      // 调用路径静态且其余参数均为数字或字符串字面量时，可连同当前参数删除整个调用
       if (
-        // case: String(a) || this._p(a)
-        args.length === 1 ||
-        // 除了自身，参数列表里只能是数字或字符串才能删
-        (args.every(node => node === current.node || t.isNumericLiteral(node) || t.isStringLiteral(node)))
+        current.listKey === 'arguments' && isStaticCallee(callee) &&
+        args.every(node => node === current.node || t.isNumericLiteral(node) || t.isStringLiteral(node))
       ) {
         delPath = current.parentPath
       } else {
@@ -94,7 +103,7 @@ function checkDelAndGetPath (path) {
       }
     } else if (t.isMemberExpression(current.parent)) { // case: String(a,'123').b.c
       if (current.parent.computed) { // case: a['b'] or a.b['c.d']
-        if (t.isLiteral(current.parent.property)) {
+        if (isStaticLiteral(current.parent.property)) {
           delPath = current.parentPath
         } else { // case: a[b]
           break
@@ -102,9 +111,12 @@ function checkDelAndGetPath (path) {
       } else {
         delPath = current.parentPath
       }
-    } else if (t.isLogicalExpression(current.parent)) { // 只处理case: a || '' or '123' || a
+    } else if (t.isLogicalExpression(current.parent)) {
+      // 只有另一侧是静态字面量时，才能将删除范围扩大到整个逻辑表达式
       const key = current.key === 'left' ? 'right' : 'left'
-      if (t.isLiteral(current.parent[key])) {
+      if (isStaticLiteral(current.parent[key])) {
+        // 短路时右侧可能不执行，不能用于消除其他位置的依赖
+        if (key === 'left') ignore = true
         delPath = current.parentPath
       } else {
         break
@@ -120,14 +132,16 @@ function checkDelAndGetPath (path) {
 
   // 确定是否可删除
   while (!t.isBlockStatement(current) && !t.isProgram(current)) {
-    const { key, listKey, parent } = current
+    const { key, parent } = current
 
     if (t.isIfStatement(parent) && key === 'test') {
       canDel = false
+      // else if 的条件与前面的分支互斥，不能作为当前 block 的必收集依赖
+      if (current.parentPath.key === 'alternate') ignore = true
       break
     }
 
-    if (t.isCallExpression(parent) && listKey === 'arguments') {
+    if (t.isCallExpression(parent)) {
       canDel = false
     }
 
@@ -202,6 +216,21 @@ function isSimpleKey (key) {
   return !/[[.]/.test(key)
 }
 
+// 在删除重复表达式之前收集 props，避免 this._p(a) 被删除后丢失 propKeys
+const propsVisitor = {
+  enter (path, state) {
+    const { callee } = path.node
+    if (t.isMemberExpression(callee) && t.isThisExpression(callee.object) &&
+      (callee.computed ? t.isStringLiteral(callee.property, { value: '_p' }) : callee.property.name === '_p')) {
+      path.isProps = true
+      state.isProps = true
+    }
+  },
+  exit (path, state) {
+    if (path.isProps) state.isProps = false
+  }
+}
+
 module.exports = {
   transformSimple (code, {
     ignoreMap = {}
@@ -213,35 +242,15 @@ module.exports = {
     })
     const collectKeySet = new Set()
     const propKeySet = new Set()
-    let isProps = false
     const visitor = {
-      // 标记收集props数据
-      CallExpression: {
-        enter (path) {
-          const callee = path.node.callee
-          if (
-            t.isMemberExpression(callee) &&
-            t.isThisExpression(callee.object) &&
-            (callee.property.name === '_p' || callee.property.value === '_p')
-          ) {
-            isProps = true
-            path.isProps = true
-          }
-        },
-        exit (path) {
-          if (path.isProps) {
-            isProps = false
-            delete path.isProps
-          }
-        }
-      },
-      Identifier (path) {
+      CallExpression: propsVisitor,
+      Identifier (path, state) {
         if (
           checkBindThis(path) &&
           !ignoreMap[path.node.name] &&
           !path.scope.hasBinding(path.node.name)
         ) {
-          if (isProps) {
+          if (state.isProps) {
             propKeySet.add(path.node.name)
           }
           const { keyPath } = getCollectPath(path)
@@ -249,7 +258,7 @@ module.exports = {
         }
       }
     }
-    traverse(ast, visitor)
+    traverse(ast, visitor, null, { isProps: false })
     const collectKeys = [...collectKeySet]
     const pCollectKeys = collectKeys.filter((keyA) => {
       return collectKeys.every((keyB) => {
@@ -279,7 +288,6 @@ module.exports = {
     const bindingsMap = new Map()
 
     const propKeySet = new Set()
-    let isProps = false
 
     const blockCollectVisitor = {
       enter (path) { // 收集作用域下所有变量(keyPath)
@@ -297,7 +305,8 @@ module.exports = {
     const collectVisitor = {
       Program: blockCollectVisitor,
       BlockStatement: blockCollectVisitor,
-      Identifier (path) {
+      CallExpression: propsVisitor,
+      Identifier (path, state) {
         if (
           checkBindThis(path) &&
           !ignoreMap[path.node.name]
@@ -316,6 +325,7 @@ module.exports = {
             }
             return
           }
+          if (state.isProps) propKeySet.add(path.node.name)
           path.needBind = true
           const { last, keyPath } = getCollectPath(path)
           if (needCollect) {
@@ -364,26 +374,11 @@ module.exports = {
     const bindVisitor = {
       Program: blockBindVisitor,
       BlockStatement: blockBindVisitor,
-      // 标记收集props数据
       CallExpression: {
-        enter (path) {
-          const callee = path.node.callee
-          if (
-            t.isMemberExpression(callee) &&
-            t.isThisExpression(callee.object) &&
-            (callee.property.name === '_p' || callee.property.value === '_p')
-          ) {
-            isProps = true
-            path.isProps = true
-          }
-        },
         exit (path) {
           if (path.isProps) {
-            // 移除无意义的__props调用
-            const args = path.node.arguments[0]
-            path.replaceWith(args)
-            isProps = false
             delete path.isProps
+            path.replaceWith(path.node.arguments[0])
           }
         }
       },
@@ -420,9 +415,6 @@ module.exports = {
         if (path.needBind) {
           const name = path.node.name
           if (name) { // 确保path没有被删除 且 没有被替换成字符串
-            if (isProps) {
-              propKeySet.add(name)
-            }
             if (typeof customBindThis === 'function') {
               customBindThis(path, t)
             } else {
@@ -447,7 +439,7 @@ module.exports = {
       }
     }
 
-    traverse(ast, collectVisitor)
+    traverse(ast, collectVisitor, null, { isProps: false })
     traverse(ast, bindVisitor)
 
     return {

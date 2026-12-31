@@ -60,13 +60,12 @@ function parseUrl (url) {
   const match = /^(.*?)(\?.*?)?(#.*?)?$/.exec(url)
   const [fullUrl, baseUrl = '', search = '', hash = ''] = match
 
-  const u1 = baseUrl.split('//') // 分割出协议
-  const protocolReg = /^\w+:$/
-  const protocol = protocolReg.test(u1[0]) ? u1[0] : ''
-  const u2 = u1.slice(1).join('//') || u1[0] // 可能没有协议
-  const i = u2.indexOf('/')
-  const host = i > -1 ? u2.substring(0, i) : u2 // 分割出主机名和端口号
-  const path = i > -1 ? u2.substring(i) : '' // 分割出路径
+  const prefix = /^([a-z][a-z\d+.-]*:)?\/\//i.exec(baseUrl)
+  const protocol = prefix?.[1] || ''
+  const hostAndPath = prefix ? baseUrl.slice(prefix[0].length) : baseUrl
+  const i = hostAndPath.indexOf('/')
+  const host = i > -1 ? hostAndPath.slice(0, i) : hostAndPath
+  const path = i > -1 ? hostAndPath.slice(i) : ''
   const u3 = host.split(':')
   const hostname = u3[0]
   const port = u3[1] || ''
