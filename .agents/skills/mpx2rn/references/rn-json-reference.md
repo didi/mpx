@@ -320,7 +320,7 @@ module.exports = defineConfig({
 
 ```js
 mpx.config.rnConfig.onLazyLoadPageError = (error) => {
-  console.error("异步页面加载失败", error.subpackage, error.errType) // errType: 'timeout' | 'fail' 等
+  console.error("异步页面加载失败", error.type, error.subpackage, error.errMsg)
 }
 ```
 

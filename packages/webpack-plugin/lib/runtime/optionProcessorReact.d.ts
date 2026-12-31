@@ -16,6 +16,8 @@ interface AsyncModule {
 
 interface AsyncSuspenseProps {
   type: 'component' | 'page'
+  targetName: string
+  hostPath?: string
   chunkName: string
   moduleId: string
   getFallback?: () => ComponentType<unknown>

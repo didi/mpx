@@ -38,6 +38,12 @@ Mpx 的 webpack 构建插件。它不是独立编译器，而是**深度嵌入 w
 
 `compilation.__mpx__` 是上述模块共享的状态总线（loader 内 `this.getMpx()` 获取），承载 `pagesMap` / `componentsMap[packageName]` / `subpackagesEntriesMap` / `addEntry` / `getOutputPath` / `getExtractedFile` / `getPackageInfo` 等。详见 [lib/index.js](lib/index.js) 的 `compilation.__mpx__ =` 初始化块和 [lib/global.d.ts](lib/global.d.ts) 类型。
 
+## 依赖声明
+
+仅由产物中的运行时代码引用的依赖，统一在 [@mpxjs/core 的 package.json](../core/package.json) 中声明为 `dependencies` 或 `peerDependencies`。本包开发、类型检查或测试需要时，可在 [package.json](package.json) 的 `devDependencies` 中按需声明。
+
+例如，RN 运行时使用的 `react-is` 在 `@mpxjs/core` 中声明为可选的 `peerDependency`，在本包中仅作为开发依赖。插件编译流程自身也会直接加载的依赖，仍需在本包中声明相应的 `dependencies` 或 `peerDependencies`。
+
 ## 典型调用链
 
 **A. `.mpx` → 平台产物**：webpack 命中 `.mpx` → [loader.js](lib/loader.js) 用 [parser.js](lib/parser.js) 拆 block，判定 `ctorType`，挂上 `Record*Dependency` → [helpers.js](lib/helpers.js) 为每个 block 生成子 request → webpack 在 `afterResolve` 阶段往子 request 链上 splice 进 [extractor.js](lib/extractor.js) 与对应 type 的子编译器（template/style/json/wxs）→ [extractor.js](lib/extractor.js) 在 pitch 阶段 `importModule` 取产物，写入 `module.buildInfo.assetsInfo.<file>.extractedInfo` → `compilation.hooks.beforeModuleAssets` 拼接所有 extractedInfo 并 `emitAsset` 输出最终 wxml/wxss/json，`processAssets` 阶段对 JS chunk 做小程序所需的包装。

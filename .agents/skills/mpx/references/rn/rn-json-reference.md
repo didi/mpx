@@ -109,13 +109,13 @@ createComponent({
 </script>
 ```
 
-需要记录加载失败时，在 RN 运行时配置初始化模块中注册 `onLazyLoadPageError`，并在 `createApp` 前引入该模块。回调接收分包名 `subpackage` 和错误类型 `errType`（如 `fail` / `timeout`）；该回调用于通知，重试仍由 fallback 组件触发。
+需要记录加载失败时，在 RN 运行时配置初始化模块中注册 `onLazyLoadPageError`，并在 `createApp` 前引入该模块。回调参数与 `mpx.onLazyLoadError` 一致，重试仍由 fallback 组件触发。
 
 ```js
 import Mpx from '@mpxjs/core'
 
-Mpx.config.rnConfig.onLazyLoadPageError = ({ subpackage, errType }) => {
-  console.error('异步页面加载失败', subpackage, errType)
+Mpx.config.rnConfig.onLazyLoadPageError = ({ type, subpackage, errMsg }) => {
+  console.error('异步页面加载失败', type, subpackage, errMsg)
 }
 ```
 

@@ -121,7 +121,7 @@ createPage({
 | `setData` | 方法 | 通用 | 不提供该方法；使用响应式赋值更新数据。 |
 | `triggerEvent(name, detail, options)` | 方法 | 组件 | 不支持第三个参数中的 `bubbles`、`composed`、`capturePhase` 传播选项。跨层通知使用 `provide/inject` 传递回调，或使用全局状态管理。 |
 | `selectComponent(selector)` / `selectAllComponents(selector)` | 方法 | 通用 | 仅支持 id、class 及其组合、逗号分组，不支持关系选择器；无匹配时分别返回 `undefined` / `[]`。具体格式见下方 selector 查询要求。 |
-| `$forceUpdate()` | 方法 | 通用 | 仅支持无参刷新，传入的数据、选项和回调均被忽略。 |
+| `$forceUpdate()` | 方法 | 通用 | 仅支持无参刷新，传入的数据和回调均被忽略。 |
 
 ### selector 查询要求
 
@@ -137,7 +137,7 @@ Web 不提供 `this.setData()`。应直接修改响应式数据，由框架自�
 
 ### 强制更新
 
-`this.$forceUpdate(): void` 和 setup context 的 `forceUpdate(): void` 只能无参强制刷新，传入的数据、选项和回调都会被忽略，不返回 Promise。
+`this.$forceUpdate(): void` 和 setup context 的 `forceUpdate(): void` 只能无参强制刷新，传入的数据和回调都会被忽略，不返回 Promise。
 
 视图更新回调可改用从 `@mpxjs/core` 导入的 `nextTick(callback)`，在修改数据或调用无参 `forceUpdate()` 后执行，也可以使用实例的 `this.$nextTick(callback)`。
 

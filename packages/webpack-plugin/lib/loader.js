@@ -6,6 +6,7 @@ const addQuery = require('./utils/add-query')
 const async = require('async')
 const normalize = require('./utils/normalize')
 const getEntryName = require('./utils/get-entry-name')
+const getRelativePath = require('./utils/get-relative-path')
 const AppEntryDependency = require('./dependencies/AppEntryDependency')
 const RecordResourceMapDependency = require('./dependencies/RecordResourceMapDependency')
 const CommonJsVariableDependency = require('./dependencies/CommonJsVariableDependency')
@@ -195,7 +196,7 @@ module.exports = function (content) {
       // 注入模块id及资源路径
       output += `global.currentModuleId = ${JSON.stringify(moduleId)}\n`
       if (!isProduction) {
-        output += `global.currentResource = ${JSON.stringify(filePath)}\n`
+        output += `global.currentResource = ${JSON.stringify(getRelativePath(mpx.projectRoot, filePath))}\n`
       }
 
       // 为app注入i18n
