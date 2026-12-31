@@ -9,7 +9,6 @@ import MpxProxy, { bindRenderDebugHooks } from '../../core/proxy'
 import { BEFOREUPDATE, ONLOAD, UPDATED, ONSHOW, ONHIDE, ONRESIZE, REACTHOOKSEXEC } from '../../core/innerLifecycle'
 import mergeOptions from '../../core/mergeOptions'
 import { queueJob, hasPendingJob } from '../../observer/scheduler'
-import { createSelectorQuery, createIntersectionObserver } from '@mpxjs/api-proxy'
 import {
   IntersectionObserverContext,
   ProviderContext,
@@ -127,9 +126,11 @@ const instanceProto = {
     return this.__selectRef(selector, 'component', true)
   },
   createSelectorQuery () {
+    const { createSelectorQuery } = require('@mpxjs/api-proxy')
     return createSelectorQuery().in(this)
   },
   createIntersectionObserver (opt) {
+    const { createIntersectionObserver } = require('@mpxjs/api-proxy')
     return createIntersectionObserver(this, opt, this.__intersectionCtx)
   },
   // 触发页面范围内的所有observer的计算

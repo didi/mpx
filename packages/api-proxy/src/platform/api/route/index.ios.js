@@ -38,6 +38,9 @@ function canNavigate (navigation, navigationHelper, type, options) {
   return true
 }
 
+global.__navigationHelper = global.__navigationHelper || {}
+global.__navigationHelper.canNavigate = canNavigate
+
 function navigateTo (options = {}) {
   const navigationHelper = global.__navigationHelper
   const navigation = getFocusedNavigation()
