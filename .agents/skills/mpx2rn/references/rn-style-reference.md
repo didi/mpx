@@ -301,7 +301,9 @@ RN 仅原生支持部分 CSS 简写属性，Mpx 分别在**编译时**和**运�
 
 - **过渡简写**：`transition`
   - 在运行时将 `transition` 字符串简写解析为动画配置，如 `transition: opacity 0.3s ease` → 解析出 `property`、`duration`、`timingFunction` 等参数
-  - 仅 `view` 组件支持；`transition-property` 不支持 `all`，需显式指定属性名；不支持 `step-start`、`step-end`、`steps()` 等阶梯时间函数
+  - 仅 `view` 组件支持；`transition-property` 不支持 `all`，需显式指定属性名，且属性列表在组件生命周期内必须保持稳定
+  - 仅在首次过渡开始前或上一次过渡结束后，才能更新 `transition-duration`、`transition-delay` 和 `transition-timing-function`，包括 `transition` 简写中的对应值。过渡期间（包括延迟阶段）不支持更新这三项配置
+  - 不支持 `step-start`、`step-end`、`steps()` 等阶梯时间函数
 - **间距多值语法**：`margin`、`padding` 的 2-4 值语法
   - 如 `margin: 10px 20px` → `marginTop: 10, marginRight: 20, marginBottom: 10, marginLeft: 20`
   - 单值语法 RN 原生支持，运行时不展开
@@ -428,21 +430,41 @@ Mpx 在 RN 平台支持以下动画方式：
 
 - 仅 `view` 组件支持动画相关属性。
 
-**自动检测与 enable-animation：** 框架会自动检测样式和属性中的动画定义来确定动画类型（如检测到 `transition` 样式或 `animation` 属性）。如果样式中一开始不存在动画定义，但后续需要动态添加（如通过 `wx:style` 动态添加 `transition`），建议使用 `enable-animation` 属性预先声明动画类型。
+动画类型在首次渲染时确定，同一实例不能在 API 和 CSS transition 之间切换。自动检测时，只要声明了 `transition` 或 `transition-property`，即使没有时长，也优先于 API 动画。布尔值 `true` 默认选择 API 动画，仍遵循上述优先级。显式指定 `enable-animation="api"` 或 `enable-animation="transition"` 优先于自动检测。
+
+即使设置了 `enable-animation="transition"`，首次渲染时仍须指定过渡属性并保持属性列表稳定。
+
+仅在首次过渡开始前或上一次过渡结束后，才能更新 `transition-duration`、`transition-delay` 和 `transition-timing-function`，包括 `transition` 简写中的对应值。过渡期间（包括延迟阶段）不支持更新这三项配置。
+
+配置了过渡时，即使时长为 `0s`，同一条 `transform` 声明中也暂不支持存在重复变换轴的组合，例如 `transform: translateX(10px) rotate(90deg) translateX(-10px)` 中的 `translateX()` 出现了两次。
 
 ```html
 <template>
-  <!-- 场景：动态添加 transition 样式，需预先声明 -->
-  <view enable-animation="transition" wx:style="{{ dynamicStyle }}" />
+  <!-- 首次渲染时指定过渡属性，触发首次过渡时设置时序和目标值 -->
+  <view
+    style="transition-property: transform; transform: translateX(0)"
+    wx:style="{{ dynamicStyle }}"
+  />
 </template>
 
 <script>
   // ...
   this.dynamicStyle = {
-    transition: "opacity 0.3s ease",
-    opacity: 0.5
+    transitionDuration: this.enableTransition ? '0.5s' : '0s',
+    transitionDelay: this.enableTransition ? '0.1s' : '0s',
+    transitionTimingFunction: this.enableTransition ? 'ease-out' : 'linear',
+    transform: this.shouldDisplay ? 'translateX(100px)' : 'translateX(0)'
   }
 </script>
+```
+
+使用 `transition` 简写时，更新时序的时机相同，属性列表也必须与首次渲染保持一致。
+
+```js
+this.dynamicStyle = {
+  transition: this.enableTransition ? 'transform 0.5s ease-out 0.1s' : 'transform 0s linear 0s',
+  transform: this.shouldDisplay ? 'translateX(100px)' : 'translateX(0)'
+}
 ```
 
 ### 背景图支持
@@ -594,7 +616,7 @@ Mpx 在 RN 平台支持 CSS 背景图及渐变背景，框架会自动处理样�
 
 | 属性               | 值类型                                | 说明         | 示例 |
 | ------------------ | ------------------------------------- | ------------ | --- |
-| `transform`        | `translate` \| `scale` \| `rotate`... | 变换函数列表 | `transform: translateX(20rpx) rotate(45deg)`；`transform: scale(1.5)` 放大 1.5 倍 |
+| `transform`        | `translate` \| `scale` \| `rotate`... | 变换函数列表。配置过渡时，同一条声明中暂不支持存在重复变换轴的组合 | `transform: translateX(20rpx) rotate(45deg)`；`transform: scale(1.5)` 放大 1.5 倍 |
 | `transform-origin` | `length` \| `%` \| `keyword`          | 变换原点     | `transform-origin: center center`；`transform-origin: 0% 0%` 以左上角为变换原点 |
 
 **不支持**：`translateZ`, `scaleZ`, `translate3d`, `scale3d`, `rotate3d`, `matrix3d`。
@@ -613,10 +635,10 @@ Mpx 在 RN 平台支持 CSS 背景图及渐变背景，框架会自动处理样�
 | 属性 | 值类型 | 说明 | 示例 |
 | --- | --- | --- | --- |
 | `transition` | `property duration timing-function delay` | 过渡简写 | `transition: opacity 0.3s ease`；`transition: width 0.5s ease-in-out 0.1s` |
-| `transition-property` | `string` | 过渡属性（不支持 `all`） | `transition-property: opacity, width` 指定多个过渡属性 |
-| `transition-duration` | `time` | 过渡持续时间 | `transition-duration: 0.3s`；`transition-duration: 300ms` |
-| `transition-delay` | `time` | 过渡延迟时间 | `transition-delay: 0.1s` 延迟 0.1 秒后开始过渡 |
-| `transition-timing-function` | `linear` \| `ease` \| `ease-in` \| `ease-out` \| `ease-in-out` \| `cubic-bezier` | 过渡时间函数 | `transition-timing-function: ease-in-out`；`transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1)` |
+| `transition-property` | `string` | 过渡属性（不支持 `all`）；属性列表在组件生命周期内必须保持稳定，不支持动态添加、移除或替换 | `transition-property: opacity, width` 指定多个过渡属性 |
+| `transition-duration` | `time` | 过渡持续时间，仅可在过渡开始前或结束后更新 | `transition-duration: 0.3s`、`transition-duration: 300ms`。临时关闭过渡时将时长和延迟都设为 `0s` |
+| `transition-delay` | `time` | 过渡延迟时间，仅可在过渡开始前或结束后更新 | `transition-delay: 0.1s` 延迟 0.1 秒后开始过渡 |
+| `transition-timing-function` | `linear` \| `ease` \| `ease-in` \| `ease-out` \| `ease-in-out` \| `cubic-bezier` | 缓动函数，仅可在过渡开始前或结束后更新 | `transition-timing-function: ease-in-out`；`transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1)` |
 
 ### 其他属性
 
