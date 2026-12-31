@@ -225,10 +225,13 @@ createComponent({
 ## $forceUpdate
 
 ```ts
-function $forceUpdate(target: Object, callback: Function): void
+function $forceUpdate(callback?: () => void): void
+function $forceUpdate(data?: object, callback?: () => void): void
 ```
-  
+
 用于强制刷新视图，正常情况下只有`发生了变化的数据`才会被发送到视图层进行渲染。强制更新时，会将某些数据强制发送到视图层渲染，无论是否发生了变化
+
+> 输出 Web 时，`$forceUpdate` 复用 Vue 原生实现，仅支持无参刷新，传入的 `data` 和 `callback` 会被忽略。如需在视图更新后执行回调，请直接修改响应式数据后配合 `nextTick(callback)` 或 `this.$nextTick(callback)` 使用。
 
 ``` js
 import {createComponent} from '@mpxjs/core'

@@ -48,7 +48,8 @@ interface SetupContext {
     refs: ObjectOf<NodesRef & ComponentIns>
     asyncRefs: ObjectOf<Promise<NodesRef & ComponentIns>> // 字节小程序特有
     nextTick: (fn: () => void) => void
-    forceUpdate: (params?: object, callback?: () => void) => void
+    forceUpdate(callback?: () => void): void
+    forceUpdate(data?: object, callback?: () => void): void
     selectComponent(selector: string): ComponentIns
     selectAllComponents(selector: string): ComponentIns[]
     createSelectorQuery(): SelectorQuery
@@ -62,6 +63,8 @@ interface SetupContext {
 
 function setup(props: Record<string, any>, context: SetupContext): Record<string, any>
 ```
+
+> 输出 Web 时，`context.forceUpdate` 复用 Vue 原生 `$forceUpdate`，仅支持无参刷新，传入的 `data` 和 `callback` 会被忽略。如需在视图更新后执行回调，请修改响应式数据后配合从 `@mpxjs/core` 导入的 `nextTick(callback)` 使用。
 
 页面的 `setup` context 还提供 `getOpenerEventChannel()`，用于获取与打开该页面的页面之间的事件通道，Web 输出同样支持。可直接解构调用：
 
