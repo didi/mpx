@@ -20,7 +20,7 @@ export default function getRefsMixin () {
               if (type === 'component') {
                 return all ? target.selectAllComponents(key) : target.selectComponent(key)
               } else {
-                const { createSelectorQuery } = require('@mpxjs/api-proxy')
+                const createSelectorQuery = require('@mpxjs/api-proxy').createSelectorQuery
                 return createSelectorQuery().in(target).select(key, all)
               }
             }

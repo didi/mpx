@@ -121,11 +121,11 @@ const instanceProto = {
     return this.__selectRef(selector, 'component', true)
   },
   createSelectorQuery () {
-    const { createSelectorQuery } = require('@mpxjs/api-proxy')
+    const createSelectorQuery = require('@mpxjs/api-proxy').createSelectorQuery
     return createSelectorQuery().in(this)
   },
   createIntersectionObserver (opt) {
-    const { createIntersectionObserver } = require('@mpxjs/api-proxy')
+    const createIntersectionObserver = require('@mpxjs/api-proxy').createIntersectionObserver
     return createIntersectionObserver(this, opt, this.__intersectionCtx)
   },
   // 触发页面范围内的所有observer的计算
